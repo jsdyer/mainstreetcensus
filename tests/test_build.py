@@ -1,3 +1,4 @@
+import csv
 import json
 from html.parser import HTMLParser
 from pathlib import Path
@@ -57,6 +58,36 @@ class BuildTests(unittest.TestCase):
                 self.assertIn(f' · {area}</small>', page)
             self.assertIn(f'NAICS {c["industry"]}', page)
         self.assertIn("counting-restaurant-locations-in-langley/",(self.dist/"records/langley-restaurant-locations/index.html").read_text())
+
+    def test_regional_coverage_ranking_and_download(self):
+        entry = json.loads((self.dist / "data/editions.json").read_text())["editions"][0]
+        data = self.dist / "data" / entry["id"]
+        geo = json.loads((data / "geographies.json").read_text())
+        groups = {code: json.loads((data / (code+".json")).read_text()) for code in entry["industries"]}
+        regions = list((self.dist / "records").glob("region-*"))
+        self.assertEqual(len(regions), len({k[:2] for k in geo if len(k) == 7}))
+        covered = set()
+        for region in regions:
+            rankings = json.loads((region / "rankings.json").read_text())
+            areas = set(rankings["areas"])
+            self.assertEqual(len({a[:2] for a in areas}), 1)
+            self.assertFalse(covered & areas)
+            covered.update(areas)
+            with next(region.glob("*.csv")).open() as stream:
+                exported = {(r["csd_code"], r["naics"]): r for r in csv.DictReader(stream)}
+            for industry, ranked in rankings["industries"].items():
+                expected = {a: cells[0] for a, cells in groups[industry].items()
+                            if a in areas and cells[0] is not None}
+                self.assertEqual(dict(ranked), expected)
+                values = [total for _, total in ranked]
+                self.assertEqual(values, sorted(values, reverse=True))
+                for area, total in ranked:
+                    row = exported.pop((area, industry))
+                    self.assertEqual(row["community"], geo[area][0])
+                    self.assertEqual([row[b] for b in entry["bands"]],
+                                     ["" if v is None else str(v) for v in groups[industry][area]])
+            self.assertFalse(exported)
+        self.assertEqual(covered, {a for a in geo if len(a) == 7})
 
     def test_current_edition_dimensions_and_cells(self):
         edition = json.loads((self.dist / "data/editions.json").read_text())["editions"][0]

@@ -1,4 +1,5 @@
 """Make dated area, industry and comparison pages from one saved official edition."""
+import csv
 from html import escape
 import json
 from urllib.parse import urlencode
@@ -65,6 +66,76 @@ def source_note(entry):
             +anchor(url,"Statistics Canada · "+entry["title"])+' · Released '+e(entry["release"])+'</p></section>')
 
 
+REGION_NAMES = {
+    "NL": "Newfoundland and Labrador", "PE": "Prince Edward Island", "NS": "Nova Scotia",
+    "NB": "New Brunswick", "QC": "Quebec", "ON": "Ontario", "MB": "Manitoba",
+    "SK": "Saskatchewan", "AB": "Alberta", "BC": "British Columbia", "YT": "Yukon",
+    "NT": "Northwest Territories", "NU": "Nunavut",
+}
+
+
+def region_route(name):
+    return "region-" + name.lower().replace(" ", "-") + "/"
+
+
+def write_region(stage, save, name, areas, entry, groups):
+    route = "records/" + region_route(name)
+    folder = stage / route
+    folder.mkdir(parents=True, exist_ok=True)
+    rankings = {}
+    csv_name = "employer-locations-" + entry["period"] + ".csv"
+    with (folder / csv_name).open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["edition", "table_id", "province_or_territory", "csd_code", "community",
+                         "naics", "industry", *entry["bands"]])
+        for industry, records in groups.items():
+            ranked = [(code, records[code][0]) for code in areas
+                      if code in records and records[code][0] is not None]
+            ranked.sort(key=lambda row: (-row[1], areas[row[0]].casefold(), row[0]))
+            rankings[industry] = ranked
+            for code, _ in ranked:
+                writer.writerow([entry["label"], entry["id"], name, code, areas[code],
+                                 industry, entry["industries"][industry], *records[code]])
+
+    (folder / "rankings.json").write_text(json.dumps(
+        {"areas": areas, "industries": rankings}, ensure_ascii=False, separators=(",", ":")))
+    default = entry["comparisons"][0]["industry"]
+    ranked = rankings[default]
+    sector = entry["industries"][default]
+    title = f"{name} business locations by community and industry"
+    desc = (f"Compare employer locations across {len(areas):,} census subdivisions in {name} "
+            f"in {entry['label']}. Browse {len(groups)} industries or download local employee-size counts.")
+    options = "".join(f'<option value="{e(code)}"'+(" selected" if code == default else "")+
+                      f'>{e(label)} ({e(code)})</option>'
+                      for code, label in sorted(entry["industries"].items(), key=lambda item: item[1]))
+    rows = []
+    for position, (code, count) in enumerate(ranked[:20]):
+        peer = ranked[0 if position else 1][0] if len(ranked) > 1 else None
+        change = (anchor(compare_url("../../", entry, default, code, peer), "Compare")
+                  if peer else "—")
+        rows.append(f'<tr><th scope="row">{e(areas[code])}<small class="geo-code">{code}</small>'
+                    f'</th><td>{amount(count)}</td><td>{change}</td></tr>')
+    summary = f"Showing {len(rows):,} of {len(ranked):,} communities with a published count."
+    body = (f'<p class="eyebrow">{e(entry["label"])} · Canadian Business Counts</p><h1>{e(title)}</h1>'
+            f'<p>{e(desc)} Each row is a single census subdivision. A chain with several workplaces '
+            'can contribute several locations.</p>'
+            f'<div id="regional-view" data-edition="{e(entry["id"])}">'
+            '<div class="fields" id="regional-controls" hidden><label>Industry'
+            f'<select id="regional-industry">{options}</select></label><label>Find a community'
+            '<input id="regional-search" type="search" placeholder="Name or subdivision code"></label></div>'
+            f'<h2 id="regional-heading">{e(sector)}</h2><p id="regional-status" role="status">{summary}</p>'
+            '<table><thead><tr><th>Community</th><th>Employer locations</th><th>Size bands</th></tr></thead>'
+            f'<tbody id="regional-rows">{"".join(rows)}</tbody></table>'
+            '<button id="regional-more" type="button" hidden>Show all matching communities</button></div>'
+            '<p class="small">Counts are ordered from highest to lowest. Only communities with a '
+            'published industry total appear. Compare opens employee-size bands alongside another '
+            'community in the same region. Metro areas are excluded to avoid overlapping boundaries.</p>'
+            '<p>'+anchor(csv_name, "Download all regional industries and size bands (CSV)")+
+            '. Blank size-band cells have no published count.</p><p>'+
+            anchor("../#regions", "Browse other provinces and territories")+'</p>'+source_note(entry))
+    save(route, title, desc, body, script="region.mjs")
+
+
 def write_pages(stage, tool, template):
     data=stage/"data"
     archive=json.loads((data/"editions.json").read_text())
@@ -81,13 +152,13 @@ def write_pages(stage, tool, template):
              "license":"https://www.statcan.gc.ca/en/reference/licence"}
     site_root=tool["id"]!="coolcode-tool-template" and tool["source"]=="https://github.com/jsdyer/"+tool["id"]
     paths=[]
-    def save(route,title,desc,body):
+    def save(route,title,desc,body,script=None):
         prefix="../"*route.count("/") or "./"
         p=stage/route
         p.mkdir(parents=True,exist_ok=True)
         text=template
         values={"PREFIX":prefix, "TITLE":e(title), "TOOL":e(tool["title"]), "DESCRIPTION":e(desc), "BODY":body,
-                "SCRIPT":'<script type="module" src="./app.mjs"></script>' if not route else "",
+                "SCRIPT":f'<script type="module" src="{prefix}{script}"></script>' if script else "",
                 "SOURCE":e(tool["source"]), "ID":e(tool["id"]), "METRICS":'<script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>' if site_root else "",
                 "ISSUE":anchor("https://coolcode.ca/report/?tool="+tool["id"],"Report an issue") if site_root else ""}
         for key,value in values.items():
@@ -99,6 +170,12 @@ def write_pages(stage, tool, template):
         if route: paths.append(canonical+route)
     def links(items):
         return '<ul class="directory">'+''.join('<li>'+anchor(href,name)+'</li>' for href,name in items)+'</ul>'
+    regions = {}
+    for code, (name, _) in geo.items():
+        if len(code) == 7:
+            region = REGION_NAMES[entry["provinces"][code[:2]]]
+            regions.setdefault(region, {})[code] = name
+    region_links = [(region_route(name), name) for name in sorted(regions)]
     controls=('<form id="compare" hidden><div class="form-head"><h2>Compare two places</h2><button type="reset" class="quiet">Use Langley example</button></div>'
               '<div class="fields"><label for="industry">Industry<select id="industry"></select></label>'
               '<label for="edition">Source edition<select id="edition"></select></label>'
@@ -112,8 +189,11 @@ def write_pages(stage, tool, template):
           chart(entry,default["industry"],geo,groups[default["industry"]],default["a"],default["b"])+
           '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p>'
           '<section><h2>Explore local results</h2>'+links([("records/"+c["slug"]+"/",c["name"]) for c in comp]+[("records/","All industry and place profiles")])+'</section>'
-          +source_note(entry))
-    save("", "Compare Canadian business locations by industry and place",tool["description"],body)
+          +'<section><h2>Browse communities by province or territory</h2>'
+          +links([("records/"+path, name) for path, name in region_links])+'</section>'+source_note(entry))
+    save("", "Compare Canadian business locations by industry and place",tool["description"],body,script="app.mjs")
+    for name, areas in regions.items():
+        write_region(stage, save, name, areas, entry, groups)
     for c in comp:
         a,b,code=c["a"],c["b"],c["industry"]
         counts=groups[code]
@@ -154,12 +234,16 @@ def write_pages(stage, tool, template):
         body=(f'<p class="eyebrow">{place_tag(a)} · {a}</p><h1>{e(title)}</h1><p>{e(desc)} '
               'This list covers selected industries only.</p><table><thead><tr><th>Industry</th><th>Locations</th><th>Explore</th></tr></thead><tbody>'
               +''.join(lines)+'</tbody></table>')
+        if len(a)==7:
+            region = REGION_NAMES[entry["provinces"][a[:2]]]
+            body += "<p>"+anchor("../"+region_route(region), "Compare communities in "+region)+"</p>"
         if len(a)==3:
             body+='<p>'+anchor("https://coolcode.ca/metroeconomy/","Explore Canadian metro employment estimates")+'</p>'
         save("records/area-"+a+"/",title,desc,body+source_note(entry))
     desc=f'Browse Canadian employer counts for {entry["label"]}, with linked municipality, metro area and industry comparisons.'
     body=('<p class="eyebrow">Result directory</p><h1>Canadian employer locations by place and industry</h1><p>'+e(desc)+
           '</p><h2>Boundary comparisons</h2>'+links([(c["slug"]+"/",c["name"]) for c in comp])+
+          '<h2 id="regions">Provinces and territories</h2>'+links(region_links)+
           '<h2>Industries</h2>'+links([("industry-"+k+"/",f'{v} · {k}') for k,v in sorted(entry["industries"].items(),key=lambda kv:kv[1])])+
           f'<h2>Places</h2><p>These profiles cover every published metro area and selected municipalities. The '
           +anchor("../","interactive comparison")+f' includes all {len(geo):,} areas in this edition.</p>'+

@@ -1,7 +1,7 @@
 {
   "id": "mainstreetcensus",
   "title": "Main Street Census",
-  "description": "Compare businesses with employees across Canadian municipalities and metro areas by industry and employee-size band.",
+  "description": "Compare employer locations in two Canadian communities or browse industries across the census subdivisions in a province or territory.",
   "category": "places",
   "tags": [
     "business counts",
