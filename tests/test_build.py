@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 import shutil
@@ -32,6 +33,19 @@ class BuildTests(unittest.TestCase):
         build(cls.root);cls.dist=cls.root/"dist"
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
+    def test_dataset_distinguishes_employer_locations_and_reference_month(self):
+        entry = json.loads((self.dist / "data/editions.json").read_text())["editions"][0]
+        for path in ("index.html", "records/index.html"):
+            page = (self.dist / path).read_text()
+            graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page).group(1))["@graph"]
+            item, = (node for node in graph if node["@type"] == "Dataset")
+            self.assertIn("locations with employees", item["description"])
+            self.assertIn("selected industries", item["description"])
+            self.assertIn(entry["label"], item["description"])
+            self.assertEqual(item["temporalCoverage"], entry["period"])
+            self.assertEqual(item["datePublished"], entry["release"])
+            self.assertIn(entry["id"], item["url"])
+
     def test_every_sitemap_result_is_navigable_and_canonical(self):
         urls=ET.parse(self.dist/"sitemap.xml").findall(".//{*}loc")
         counts=json.loads((self.dist/"data/status.json").read_text())

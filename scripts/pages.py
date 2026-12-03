@@ -148,6 +148,13 @@ def write_pages(stage, tool, template):
     canonical="https://coolcode.ca"+tool["url"]
     source_url="https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+entry["id"]+"01"
     dataset={"@type":"Dataset","@id":source_url+"#dataset","name":entry["title"],"url":source_url,
+             "description":(
+                 f"Statistics Canada counts business locations with employees in {entry['label']} by industry, "
+                 "employee size, census metropolitan area and census subdivision. "
+                 "A business with several workplaces can contribute more than one location. "
+                 "Main Street Census shows selected industries from the table."
+             ),
+             "temporalCoverage":entry["period"],
              "creator":{"@type":"Organization","name":"Statistics Canada"},"datePublished":entry["release"],
              "license":"https://www.statcan.gc.ca/en/reference/licence"}
     site_root=tool["id"]!="coolcode-tool-template" and tool["source"]=="https://github.com/jsdyer/"+tool["id"]
