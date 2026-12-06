@@ -17,3 +17,28 @@ test("missing counts are distinct from a published zero",()=>{
  assert.equal(r.areas[0].values[1],0);assert.equal(r.areas[1].values[1],null);
  assert.equal(r.areas[0].boundary,"Metro area");
 });
+
+import {industryMix,perThousand,rankPlaces,comparisonCSV} from "../web/model.mjs";
+test("shares can reverse raw counts, with missing pairs ranked after true zeros",()=>{
+ const edition={...e,aliases:{5415:"computers"},industries:{...e.industries,1141:"Fishing"}};
+ const p=[{total:1000,counts:{7225:50,5415:0}},{total:100,counts:{7225:20,5415:0,1141:30}}];
+ assert.equal(perThousand(2,0),null);
+ assert.equal(perThousand(null,100),null);
+ assert.equal(perThousand(0,100),0);
+ const rows=industryMix(edition,p,"","gap");
+ assert.deepEqual(rows.map(r=>r.code),["7225","5415","1141"]);
+ assert.deepEqual(rows[0].shares,[50,200]);
+ assert.equal(industryMix(edition,p,"computers","gap")[0].code,"5415");
+ assert.match(comparisonCSV(edition,geo,["205","1209034"],p),/"1141","Fishing","","1000",""/);
+});
+test("rank before filtering, exclude overlapping metro areas, keep exact ties",()=>{
+ const areas={...geo,5915001:["Other","id"]};
+ const rows={205:[100],1209034:[10],1209999:[5],5915001:[1]};
+ const totals={205:100,1209034:500,1209999:250,5915001:1000};
+ const rank=params=>rankPlaces(e,areas,rows,totals,{scope:"local",minimum:0,rank:"share",town:"",...params});
+ assert.deepEqual(rank({}).map(r=>r.position),[1,1,3]);
+ assert.equal(rank({town:"other"})[0].position,3);
+ assert.equal(rank({minimum:500,town:"other"})[0].position,2);
+ assert.equal(rank({scope:"metro"})[0].code,"205");
+ assert.equal(rank({scope:"12",rank:"count"})[0].code,"1209034");
+});

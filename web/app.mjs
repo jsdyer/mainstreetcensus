@@ -1,4 +1,4 @@
-import {options, selection, compare} from "./model.mjs";
+import {options, selection, compare, perThousand, industryMix, rankPlaces, comparisonCSV} from "./model.mjs";
 
 const one = id => document.getElementById(id);
 const form = one("compare"), groups = one("industry"), periods = one("edition");
@@ -25,29 +25,144 @@ function node(tag, text, cls) {
 }
 function count(v) { return v == null ? "—" : fmt.format(v); }
 
-function paint(record) {
-  const header = node("p", record.label + " · NAICS " + record.code, "eyebrow");
-  const els = [header, node("h2", record.industry), node("p", "Operating locations with employees", "unit")];
-  const max = Math.max(...record.areas.map(a => a.values[0] || 0));
-  for (const [i, area] of record.areas.entries()) {
-    const row = node("div", null, "bar-row"), meta = node("div", null, "bar-meta"), track = node("div", null, "track");
-    const bar = node("span", null, "bar b" + i);
-    bar.style.width = (max ? 100*(area.values[0] || 0)/max : 0) + "%";
-    meta.append(node("span",area.name), node("strong",count(area.values[0]))); track.append(bar);
-    row.append(meta, track, node("small", area.boundary + " · " + area.code)); els.push(row);
-  }
-  const detail = node("details"), table = node("table"), head = table.createTHead().insertRow(), body = table.createTBody();
-  for (const label of ["Employees per location", ...record.areas.map(a => a.name)]) {
-    const cell = node("th",label); cell.scope = "col"; head.append(cell);
-  }
-  record.bands.forEach((label, i) => {
-    const row = body.insertRow(), th = node("th", label.replace(" employees",""));
-    th.scope = "row"; row.append(th);
-    for (const area of record.areas) row.insertCell().textContent = count(area.values[i+1]);
-  });
-  detail.append(node("summary","See counts by employee-size band"), table, node("p","A dash means no published cell. Size bands count locations.","small"));
-  result.replaceChildren(...els,detail);
+const decimal = new Intl.NumberFormat("en-CA",{maximumFractionDigits:1,minimumFractionDigits:1});
+const rate = v => v == null ? "—" : v > 0 && v < .05 ? "<0.1" : decimal.format(v);
+const inputs = ["find","order","scope","minimum","rank","town"];
+const defaults = {find:"",order:"gap",scope:"local",minimum:"500",rank:"share",town:""};
+let current, download, mixLimit = 8, placeLimit = 10;
+
+function link(text,href,cls) {
+  const a=node("a",text,cls); a.href=href; return a;
 }
+function url(changes={},hash=location.hash) {
+  const query=new URLSearchParams({...current.query,...changes});
+  for (const id of inputs) if (one(id).value!==defaults[id]) query.set(id,one(id).value);
+  return loc+"?"+query+hash;
+}
+function track(value,max,i) {
+  const t=node("span",null,"track"), bar=node("span",null,"bar b"+i);
+  t.setAttribute("aria-hidden","true");
+  bar.style.width=(max && value ? 100*value/max : 0)+"%";
+  t.append(bar);return t;
+}
+function key(area,i) {
+  const n=node("span",area.name,"key k"+i);
+  n.title=area.boundary+" · "+area.code;return n;
+}
+function paint(record,places) {
+  const heading=node("p",record.label+" · NAICS "+record.code,"eyebrow");
+  const counts=record.areas.map(a=>a.values[0]);
+  const shares=counts.map((v,i)=>perThousand(v,places[i].total));
+  const els=[heading,node("h2",record.industry)];
+  if (shares.every(v=>v!=null)) {
+    const [a,b]=record.areas.map(r=>r.name);
+    const gap=Math.abs(shares[0]-shares[1]);
+    const flip=(counts[0]-counts[1])*(shares[0]-shares[1])<0;
+    const leader=shares[0]>shares[1]?a:b, other=shares[0]>shares[1]?b:a;
+    const explanation=flip ? "The order flips. "+other+" leads on the number of locations. "+leader+" leads on their share of all local employer locations."
+      : !gap ? "This industry has the same share of employer locations in both selections."
+      : leader+" has the higher share. The gap is "+rate(gap)+" per 1,000 employer locations.";
+    els.push(node("p",explanation,"insight"));
+  }
+  const ranked=rankPlaces(active,geo,current.rows,current.bases,{scope:"local",minimum:500,rank:"share",town:""});
+  for (const area of new Set(record.areas.map(a=>a.code))) {
+    const hit=ranked.find(r=>r.code===area);
+    if (!hit || hit.position>10) continue;
+    const params=new URLSearchParams({...current.query,minimum:"500",scope:"local",rank:"share"});
+    els.push(link(hit.name+" ranks #"+hit.position+" by share among "+ranked.length+" subdivisions with at least 500 employer locations and a published industry count →",loc+"?"+params+"#leaders","rank-tip"));
+  }
+  const columns=node("div",null,"pair");
+  record.areas.forEach((area,i)=>{
+    const card=node("div",null,"place");
+    card.append(key(area,i),node("small",area.boundary+" · "+area.code),
+      node("strong",count(counts[i])),node("span","industry locations"),track(counts[i],Math.max(...counts),i),
+      node("strong",rate(shares[i])),node("span","per 1,000 employer locations"),track(shares[i],Math.max(...shares),i),
+      node("small",count(places[i].total)+" employer locations across all industries"));
+    columns.append(card);
+  });
+  els.push(columns,node("p","Compare the top bars for counts and the bottom bars for shares. Each pair has its own scale. A dash means the figure is unavailable.","small"));
+  const detail=node("details"), table=node("table"), head=table.createTHead().insertRow(), body=table.createTBody();
+  for (const label of ["Employees per location", ...record.areas.map(a=>a.name)]) {
+    const cell=node("th",label);cell.scope="col";head.append(cell);
+  }
+  const max=Math.max(0,...record.areas.flatMap(a=>a.values.slice(1)));
+  record.bands.forEach((label,i)=>{
+    const row=body.insertRow(),th=node("th",label.replace(" employees",""));
+    th.scope="row";row.append(th);
+    record.areas.forEach((area,j)=>{
+      const v=area.values[i+1];row.insertCell().append(count(v),track(v,max,j));
+    });
+  });
+  detail.append(node("summary","See counts by employee-size band"),table,node("p","Each number counts workplaces in that size range. Missing cells stay blank in downloads. The ranges cannot give an exact job count.","small"));
+  const actions=node("nav",null,"examples");
+  actions.append(link("Compare all industries ↓","#mix"),link("Rank places for this industry ↓","#leaders"),
+    link("Share this comparison",url({}, "#result"),"share"));
+  result.replaceChildren(...els,detail,actions);
+}
+function showMix() {
+  const {record,places}=current;
+  const order=one("order").value, raw=order.startsWith("count");
+  const rows=industryMix(active,places,one("find").value,order);
+  const shown=rows.slice(0,mixLimit);
+  const max=Math.max(0,...rows.flatMap(r=>raw?r.values:r.shares));
+  one("mix-date").textContent=record.label+" · "+(raw?"Employer location counts":"Industry locations per 1,000 employer locations");
+  one("legend").replaceChildren(...record.areas.map(key));
+  one("mix-status").textContent=rows.length ? "Showing "+shown.length+" of "+rows.length+" industries. "+(order==="gap"?"Industries missing either share come after comparable pairs. ":"")+"A dash means unavailable." : "No matching industry. Try a broader term or a four-digit code.";
+  one("industries").replaceChildren(...shown.map(r=>{
+    const a=link("",url({industry:r.code},"#result"),"mix-row");
+    if (record.code===r.code) a.setAttribute("aria-current","true");
+    const name=node("span",r.name,"industry-name");
+    name.append(node("small","NAICS "+r.code+(record.code===r.code?" · Selected":"")));
+    const bars=node("span",null,"bars");
+    (raw?r.values:r.shares).forEach((v,i)=>{
+      const line=node("span",null,"line");
+      line.append(node("span",record.areas[i].name+" ","sr"),track(v,max,i),node("b",raw?count(v):rate(v)));
+      bars.append(line);
+    });
+    a.append(name,bars);return a;
+  }));
+  one("more-mix").hidden=shown.length===rows.length;
+}
+function showRanks() {
+  const {record,rows,bases}=current;
+  const filters=Object.fromEntries(inputs.map(id=>[id,one(id).value]));
+  const ranked=rankPlaces(active,geo,rows,bases,filters),shown=ranked.slice(0,placeLimit);
+  one("rank-title").textContent=record.industry;
+  one("rank-date").textContent=record.label+" · NAICS "+record.code;
+  one("rank-status").textContent=ranked.length ? "Showing "+shown.length+" of "+fmt.format(ranked.length)+" matching places. Searching keeps each place’s rank within the chosen group. Ranks use unrounded values." : "No places match. Try a smaller minimum or a wider area.";
+  one("ranking").replaceChildren(...shown.map(r=>{
+    const a=link("",url({b:r.code},"#result"),"rank-row");
+    const name=node("span",r.name);
+    name.append(node("small",r.code+" · "+count(r.count)+" of "+count(r.total)+" employer locations"));
+    const measure=node("span",filters.rank==="share"?rate(r.share)+" per 1,000":count(r.count)+" locations","score");
+    measure.append(track(r.score,ranked[0].score,0));
+    a.append(node("b","#"+r.position),name,measure);
+    const same=r.code===record.areas[0].code;
+    if (same) {
+      a.href=url({a:record.areas[1].code,b:r.code},"#result");
+      name.append(node("small","First selection · compare with "+record.areas[1].name));
+    }
+    a.setAttribute("aria-label",[a.firstChild.textContent,r.name,name.textContent,measure.textContent,"Compare with "+record.areas[same?1:0].name].join(" · "));
+    return a;
+  }));
+  one("more-places").hidden=shown.length===ranked.length;
+}
+function explore() {
+  const {record,places}=current;
+  if (download) URL.revokeObjectURL(download);
+  download=URL.createObjectURL(new Blob([comparisonCSV(active,geo,record.areas.map(a=>a.code),places)],{type:"text/csv;charset=utf-8"}));
+  one("csv").href=download;one("csv").download="business-mix-"+active.period+".csv";
+  mixLimit=8;placeLimit=10;
+  showMix();showRanks();one("explore").hidden=false;one("jumps").hidden=false;
+}
+for (const id of inputs) one(id).addEventListener("input",()=>{
+  if (id==="find" || id==="order") mixLimit=8;else placeLimit=10;
+  history.replaceState(null,"",url());
+  result.querySelector(".share").href=url({},"#result");
+  showMix();showRanks();
+});
+one("more-mix").onclick=()=>{mixLimit+=30;showMix();};
+one("more-places").onclick=()=>{placeLimit+=30;showRanks();};
 function fail(message) {
   stamp.textContent = message;
   const tip = one("hint");
@@ -67,14 +182,18 @@ async function update(replaceURL = true) {
   }
   try {
     const industry = groups.value, edition = active;
-    const rows = await read(edition.id + "/" + industry + ".json");
+    const [rows,bases,...places] = await Promise.all([industry,"bases","mix/"+a,"mix/"+b].map(file=>read(edition.id+"/"+file+".json")));
     if (version !== request) return;
-    paint(compare(edition,geo,rows,industry,a,b));
-    const target = new URLSearchParams({industry, a, b, edition:edition.id});
-    if (replaceURL) history.replaceState(null,"",loc+"?"+target);
+    const record=compare(edition,geo,rows,industry,a,b);
+    current={record,places,rows,bases,query:{industry,a,b,edition:edition.id}};
+    paint(record,places);
+    explore();
+    if (replaceURL) history.replaceState(null,"",url({},"#result"));
+    const note=one("edition-note").querySelector("p:last-child");
     const source = node("a", "View the "+edition.label+" source table");
     source.href = "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+edition.id+"01";
-    one("edition-source").replaceChildren(source);
+    note.replaceChildren(link("Statistics Canada · "+edition.title,source.href)," · Released "+edition.release);
+    one("edition-source").replaceChildren(source," · Select NAICS "+industry+" and Total, all industries [1]. Use the Total, with employees row for each boundary ("+geo[a][1]+" and "+geo[b][1]+"). Divide the industry count by all employer locations, including unclassified locations, then multiply by 1,000. This measures the business mix. A chain can contribute several locations. Boundaries can overlap.");
     stamp.textContent = "Showing " + edition.label + ".";
   } catch { if (version === request) fail("Could not load this industry. Try again."); }
 }
@@ -85,11 +204,19 @@ async function choosePeriod(edition, values, updateURL) {
   if (version !== request) return;
   active = edition; geo = nextGeo;
   const opts = options(geo,active);
-  choices = new Map(opts.map(o=>[o.label,o.code]));
+  choices = new Map(opts.flatMap(o=>[[o.label,o.code],[o.code,o.code]]));
   const byCode = new Map(opts.map(o=>[o.code,o.label]));
   const state = selection(values,active,geo);
   one("places").replaceChildren(...opts.map(o=>new Option(o.label,o.label)));
   groups.replaceChildren(...Object.entries(active.industries).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,label])=>new Option(label+" ("+k+")",k)));
+  const scope=one("scope");
+  while(scope.options.length>2) scope.remove(2);
+  for (const [prefix,label] of Object.entries(active.provinces)) scope.add(new Option(label+" subdivisions",prefix));
+  for (const id of inputs) {
+    const value=values.get(id)??defaults[id];
+    const field=one(id);
+    field.value=field.options && !Array.from(field.options).some(o=>o.value===value)?defaults[id]:value;
+  }
   groups.value = state.industry; periods.value = active.id;
   aInput.value = byCode.get(state.a); bInput.value = byCode.get(state.b);
   await update(updateURL);
@@ -101,17 +228,19 @@ async function start() {
     const entry = archive.editions.find(item=>item.id===params.get("edition")) || archive.editions[0];
     await choosePeriod(entry,params,false);
     form.hidden = false;
+    if (["#result","#mix","#leaders"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
   } catch { fail("The interactive comparison is unavailable."); }
 }
 periods.addEventListener("change",async() => {
-  const values = new URLSearchParams({industry:groups.value, a:choices.get(aInput.value)||"",b:choices.get(bInput.value)||""});
+  const values = new URLSearchParams({...Object.fromEntries(inputs.map(id=>[id,one(id).value])),industry:groups.value, a:choices.get(aInput.value)||"",b:choices.get(bInput.value)||""});
   try { await choosePeriod(archive.editions.find(e=>e.id===periods.value), values, true); }
   catch { periods.value = active.id; fail("Could not load this edition. Try again."); }
 });
-form.addEventListener("submit",event => {event.preventDefault();update();});
+form.addEventListener("submit",event => {event.preventDefault();update().then(()=>{if(current && stamp.textContent.startsWith("Showing")) result.scrollIntoView();});});
 form.addEventListener("reset",event => {
   event.preventDefault();
   choosePeriod(archive.editions[0],new URLSearchParams(),true).catch(()=>fail("Could not load the opening comparison."));
 });
+groups.addEventListener("change",()=>update());
 for (const input of [aInput,bInput]) input.addEventListener("focus", () => input.select());
 start();

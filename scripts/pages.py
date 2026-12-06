@@ -1,5 +1,6 @@
 """Make dated area, industry and comparison pages from one saved official edition."""
 import csv
+import gzip
 from html import escape
 import json
 from urllib.parse import urlencode
@@ -37,7 +38,32 @@ def compare_url(prefix, entry, code, a, b):
     return prefix+"?"+urlencode({"industry":code,"a":a,"b":b,"edition":entry["id"]})
 
 
-def chart(entry, code, geo, rows, a, b):
+def prepare_edition(base, entry):
+    """Expand the compact source files and publish small independent place lookups."""
+    for bundle in base.glob("groups-*.json.gz"):
+        for code, records in json.loads(gzip.decompress(bundle.read_bytes())).items():
+            if code not in entry["industries"] or (base/(code+".json")).exists():
+                raise ValueError("Unknown or duplicate industry "+code)
+            (base/(code+".json")).write_text(json.dumps(records, separators=(",", ":")))
+        bundle.unlink()
+    totals = json.loads((base/"totals.json").read_text()) if (base/"totals.json").exists() else {}
+    places = {k:{} for k in json.loads((base/"geographies.json").read_text())}
+    folder = base/"mix"
+    folder.mkdir()
+    for code in entry["industries"]:
+        for area, row in json.loads((base/(code+".json")).read_text()).items():
+            total = totals.get(area, [None])[0]
+            if total is not None and row[0] is not None and row[0] > total:
+                raise ValueError("Industry count exceeds the all-industry total")
+            places[area][code] = row[0]
+    for area, counts in places.items():
+        (folder/(area+".json")).write_text(json.dumps(
+            {"total": totals.get(area, [None])[0], "counts": counts}, separators=(",", ":")))
+    (base/"bases.json").write_text(json.dumps({k:v[0] for k,v in totals.items()}, separators=(",", ":")))
+    return totals
+
+
+def chart(entry, code, geo, rows, a, b, totals):
     names = [area_name(k,geo,entry) for k in (a,b)]
     values = [series(rows,k,entry) for k in (a,b)]
     maximum = max((v[0] or 0 for v in values),default=0)
@@ -48,6 +74,14 @@ def chart(entry, code, geo, rows, a, b):
         bars += (f'<div class="bar-row"><div class="bar-meta"><span>{e(name)}</span><strong>{amount(count)}</strong></div>'
                  f'<div class="track"><span class="bar b{pos}" style="width:{width}%"></span></div>'
                  f'<small>{place_tag(area)} · {area}</small></div>')
+    shares = []
+    for area, name, cells in zip((a,b), names, values):
+        total = totals.get(area,[None])[0]
+        if total and cells[0] is not None:
+            shares.append(f'<li>{e(name)} · {amount(cells[0])} of {amount(total)} employer locations '
+                          f'(<b>{1000*cells[0]/total:,.1f} per 1,000</b>)</li>')
+    if shares:
+        bars += '<h3>How common is this industry?</h3><ul>'+''.join(shares)+'</ul>'
     body = "".join(f'<tr><th scope="row">{e(band.replace(" employees",""))}</th><td>{amount(values[0][i])}</td><td>{amount(values[1][i])}</td></tr>'
                    for i,band in enumerate(entry["bands"][1:],1))
     return (f'<p class="eyebrow">{e(entry["label"])} · NAICS {code}</p><h2>{e(entry["industries"][code])}</h2>'
@@ -61,7 +95,10 @@ def source_note(entry):
     url="https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+entry["id"]+"01"
     return ('<section class="notes"><h2>Reading this edition</h2><p>A chain with several stores can contribute several locations. '
             'Businesses without employees are outside this table. Metro areas include their constituent municipalities, so the two boundaries can overlap. '
-            'A dash marks a missing published cell.</p><p>Statistics Canada advises against treating successive editions as a time series. '
+            'A dash marks a missing published cell. Employee ranges describe workplace size and cannot give an exact job count.</p>'
+            '<p>For each place, divide the industry count by the published total for all industries (including unclassified locations) '
+            'and multiply by 1,000. This compares the local business mix. It does not measure businesses per resident, jobs or sales. '
+            'Small totals can make a handful of locations stand out.</p><p>Statistics Canada advises against treating successive editions as a time series. '
             'Classification and register changes can affect the counts.</p><p>'
             +anchor(url,"Statistics Canada · "+entry["title"])+' · Released '+e(entry["release"])+'</p></section>')
 
@@ -140,6 +177,9 @@ def write_pages(stage, tool, template):
     data=stage/"data"
     archive=json.loads((data/"editions.json").read_text())
     entry=archive["editions"][0]
+    for saved in archive["editions"]:
+        prepared = prepare_edition(data/saved["id"],saved)
+        if saved is entry: totals = prepared
     base=data/entry["id"]
     geo=json.loads((base/"geographies.json").read_text())
     groups={code:json.loads((base/(code+".json")).read_text()) for code in entry["industries"]}
@@ -190,14 +230,34 @@ def write_pages(stage, tool, template):
               '<label for="area-b">Second place<input id="area-b" list="places" required autocomplete="off"></label></div>'
               '<datalist id="places"></datalist><p id="hint" class="small">Type a municipality or metro area and choose a matching boundary.</p>'
               '<button>Compare locations</button> <span id="feedback" role="status"></span></form>')
-    body=('<section class="intro"><p class="eyebrow">Canadian Business Counts</p><h1>Where are the businesses?</h1>'
-          '<p>Choose an industry and two places to compare how many locations have employees. Start with restaurants in the two Langleys.</p></section>'
+    examples = "".join(anchor(compare_url("./",entry,c["industry"],c["a"],c["b"])+"#result",c["short"])
+                       for c in comp if c.get("short"))
+    explore = """<div id="explore" hidden>
+<section id="mix" class="panel"><p class="eyebrow" id="mix-date"></p><h2>What sets these places apart?</h2>
+<p>Start with the biggest differences in the local business mix. Pick any industry to see its counts and workplace sizes above.</p>
+<div class="fields"><label>Find an industry<input type="search" id="find" placeholder="Try coffee, film, dentists or a code"></label>
+<label>Order industries by<select id="order"><option value="gap">Biggest gap per 1,000</option><option value="a">Highest share in first place</option><option value="b">Highest share in second place</option><option value="countA">Most locations in first place</option><option value="countB">Most locations in second place</option></select></label></div>
+<div id="legend" class="legend"></div><p class="small" id="mix-status" role="status"></p>
+<div id="industries"></div><button id="more-mix">Show more industries</button> <a id="csv">Download both places (CSV)</a>
+</section>
+<section id="leaders" class="panel"><p class="eyebrow" id="rank-date"></p><h2>Where is this industry most common?</h2>
+<h3 id="rank-title"></h3><p>Choose a place below to compare it with your first selection. Try sorting by raw count to see how the order changes.</p>
+<div class="fields"><label>Places to include<select id="scope"><option value="local">Subdivisions across Canada</option><option value="metro">Metro areas only</option></select></label>
+<label>Minimum employer locations across all industries<select id="minimum"><option value="0">No minimum</option><option value="100">100</option><option value="500" selected>500</option><option value="1000">1,000</option><option value="5000">5,000</option></select></label>
+<label>Rank by<select id="rank"><option value="share">Industry locations per 1,000</option><option value="count">Industry location count</option></select></label>
+<label>Filter places<input type="search" id="town" placeholder="Place name or boundary code"></label></div>
+<p class="small" id="rank-status" role="status"></p><div id="ranking"></div><button id="more-places">Show more places</button>
+<p class="small">Only published values qualify. The minimum helps keep very small places from dominating the list. Remove it to explore smaller communities. Ties share a rank.</p></section></div>"""
+    body=('<section class="intro"><p class="eyebrow">Canadian Business Counts</p><h1>What makes a town stand out?</h1>'
+          f'<p>Compare {len(groups):,} industries across {len(geo):,} Canadian places. A bigger city can have more shops, yet those shops can make up a smaller share of its businesses.</p>'
+          '<nav class="examples" aria-label="Try a comparison">'+examples+'</nav></section>'
+          '<nav id="jumps" class="examples" hidden><a href="#result">Compare one industry</a><a href="#mix">Search all industries</a><a href="#leaders">Rank places</a></nav>'
           +controls+'<section class="comparison" id="result" aria-label="Comparison result">'+
-          chart(entry,default["industry"],geo,groups[default["industry"]],default["a"],default["b"])+
-          '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p>'
+          chart(entry,default["industry"],geo,groups[default["industry"]],default["a"],default["b"],totals)+
+          '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p>'+explore+
           '<section><h2>Explore local results</h2>'+links([("records/"+c["slug"]+"/",c["name"]) for c in comp]+[("records/","All industry and place profiles")])+'</section>'
           +'<section><h2>Browse communities by province or territory</h2>'
-          +links([("records/"+path, name) for path, name in region_links])+'</section>'+source_note(entry))
+          +links([("records/"+path, name) for path, name in region_links])+'</section><div id="edition-note">'+source_note(entry)+'</div>')
     save("", "Compare Canadian business locations by industry and place",tool["description"],body,script="app.mjs")
     for name, areas in regions.items():
         write_region(stage, save, name, areas, entry, groups)
@@ -207,8 +267,8 @@ def write_pages(stage, tool, template):
         desc=(f'{entry["label"]} employer-location counts: {area_name(a,geo,entry)} had {amount(counts[a][0])} '
               f'and {area_name(b,geo,entry)} had {amount(counts[b][0])} in {entry["industries"][code].lower()}.')
         body=(f'<p class="eyebrow">Boundary comparison</p><h1>{e(c["name"])}</h1><p>{e(c["context"])}</p>'
-              '<section class="comparison">'+chart(entry,code,geo,counts,a,b)+'</section><p>'
-              +anchor(compare_url("../../",entry,code,a,b),"Change this comparison")+' · '
+              '<section class="comparison">'+chart(entry,code,geo,counts,a,b,totals)+'</section><p>'
+              +anchor(compare_url("../../",entry,code,a,b)+"#result","Explore this comparison and rank places")+' · '
               +anchor("../industry-"+code+"/","Explore this industry across Canada")+'</p>')
         if c["slug"]=="langley-restaurant-locations":
             body+='<p>'+anchor("https://coolcode.ca/field-notes/counting-restaurant-locations-in-langley/", "Field note: counting restaurant locations in the two Langleys")+'</p>'
@@ -231,6 +291,9 @@ def write_pages(stage, tool, template):
               'Use Compare beside any location to change either boundary.</p><table><thead><tr><th>Boundary</th><th>Locations</th><th>Explore</th></tr></thead><tbody>'
               +''.join(lines)+'</tbody></table><p>'+benchmark+'</p>'+source_note(entry))
         save(f"records/industry-{code}/",title,desc,body)
+    for path in tool.get("use_cases",[]):
+        if canonical+path["path"] not in paths:
+            raise ValueError("Missing linked comparison "+path["path"])
     for a in featured:
         name=area_name(a,geo,entry); title=f"Business locations in {name}"
         desc=f'See how many locations with employees Statistics Canada counted in {name} in {entry["label"]} across {len(groups)} selected industries.'

@@ -110,7 +110,14 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(edition["geographies"], len(areas))
         self.assertEqual(edition["bands"], BANDS)
         config = json.loads((ROOT / "sources.json").read_text())
-        self.assertEqual(set(edition["industries"]), set(config["industries"]))
+        self.assertTrue(set(config["industries"]) <= set(edition["industries"]))
+        self.assertGreater(len(edition["industries"]), 300)
+        totals = json.loads((folder / "totals.json").read_text())
+        self.assertEqual(set(totals),set(areas))
+        mix = json.loads((folder / "mix/5915002.json").read_text())
+        self.assertEqual(mix["total"],totals["5915002"][0])
+        self.assertEqual(mix["counts"]["8111"],json.loads((folder/"8111.json").read_text())["5915002"][0])
+        self.assertFalse(list(folder.glob("*.gz")))
         for area, (name, dguid) in areas.items():
             self.assertTrue(name.strip(), area)
             kind = "S0503" if len(area) == 3 else "A0005"

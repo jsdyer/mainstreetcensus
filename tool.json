@@ -1,7 +1,7 @@
 {
   "id": "mainstreetcensus",
   "title": "Main Street Census",
-  "description": "Compare employer locations in two Canadian communities or browse industries across the census subdivisions in a province or territory.",
+  "description": "Compare the business mix in two Canadian places. See which industries stand out, how large the workplaces are and where an industry is most common.",
   "category": "places",
   "tags": [
     "business counts",
@@ -10,7 +10,13 @@
     "municipalities",
     "Canada",
     "employer locations",
-    "retail"
+    "retail",
+    "auto repair",
+    "fishing",
+    "film",
+    "workplace size",
+    "restaurants",
+    "business concentration"
   ],
   "icon": "map",
   "url": "/mainstreetcensus/",
@@ -40,5 +46,27 @@
   "result_directory": {
     "path": "records/",
     "title": "Canadian employer locations by place and industry"
-  }
+  },
+  "use_cases": [
+    {
+      "path": "records/langley-auto-repair/",
+      "title": "Which Langley has a bigger share of auto repair shops?"
+    },
+    {
+      "path": "records/nova-scotia-fishing/",
+      "title": "How much of Argyle’s business mix is fishing?"
+    },
+    {
+      "path": "records/vancouver-halifax-film/",
+      "title": "How common are film and video businesses in Vancouver and Halifax?"
+    },
+    {
+      "path": "records/niagara-whistler-restaurants/",
+      "title": "Where do restaurants make up more of the local business mix?"
+    },
+    {
+      "path": "records/milton-waterloo-computers/",
+      "title": "How big are computer services workplaces in Milton and Waterloo?"
+    }
+  ]
 }

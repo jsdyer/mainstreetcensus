@@ -1,13 +1,140 @@
 {
-  "industries": ["2361", "3118", "4413", "4442", "4451", "4452", "4492", "4561", "4581", "4582", "4591", "4592", "4594", "4595", "5411", "5413", "5415", "6244", "7211", "7225", "8111", "8114", "8121"],
+  "all_four_digit": true,
+  "industries": [
+    "2361",
+    "3118",
+    "4413",
+    "4442",
+    "4451",
+    "4452",
+    "4492",
+    "4561",
+    "4581",
+    "4582",
+    "4591",
+    "4592",
+    "4594",
+    "4595",
+    "5411",
+    "5413",
+    "5415",
+    "6244",
+    "7211",
+    "7225",
+    "8111",
+    "8114",
+    "8121"
+  ],
   "names": {
     "5915001": "Township of Langley",
     "5915002": "City of Langley",
     "1209034": "Halifax Regional Municipality"
   },
-  "featured_areas": ["5915001", "5915002", "1209034", "5915004", "5915022", "5915015", "3520005", "3506008", "2466023", "4806016", "1102075"],
+  "featured_areas": [
+    "5915001",
+    "5915002",
+    "1209034",
+    "5915004",
+    "5915022",
+    "5915015",
+    "3520005",
+    "3506008",
+    "2466023",
+    "4806016",
+    "1102075",
+    "1202001",
+    "1217030",
+    "3526043",
+    "5931020",
+    "3524009",
+    "3530016"
+  ],
   "comparisons": [
-    {"slug":"langley-restaurant-locations", "name":"Restaurant locations in Langley Township and Langley City", "a":"5915001", "b":"5915002", "industry":"7225", "context":"The Township of Langley and the City of Langley are separate municipalities inside the Vancouver metro area."},
-    {"slug":"halifax-restaurant-locations", "name":"Restaurant locations in Halifax municipality and metro area", "a":"1209034", "b":"205", "industry":"7225", "context":"The Halifax metro area includes Halifax Regional Municipality and surrounding communities. The two counts overlap."}
-  ]
+    {
+      "slug": "langley-restaurant-locations",
+      "name": "Restaurant locations in Langley Township and Langley City",
+      "a": "5915001",
+      "b": "5915002",
+      "industry": "7225",
+      "context": "The Township of Langley and the City of Langley are separate municipalities inside the Vancouver metro area."
+    },
+    {
+      "slug": "halifax-restaurant-locations",
+      "name": "Restaurant locations in Halifax municipality and metro area",
+      "a": "1209034",
+      "b": "205",
+      "industry": "7225",
+      "context": "The Halifax metro area includes Halifax Regional Municipality and surrounding communities. The two counts overlap."
+    },
+    {
+      "slug": "langley-auto-repair",
+      "name": "Which Langley has a bigger share of auto repair shops?",
+      "a": "5915001",
+      "b": "5915002",
+      "industry": "8111",
+      "short": "Langley repair shops",
+      "context": "The Township has more repair locations. Divide by all local employer locations and the City takes the lead. This group includes maintenance as well as repairs."
+    },
+    {
+      "slug": "nova-scotia-fishing",
+      "name": "How much of Argyle’s business mix is fishing?",
+      "a": "1202001",
+      "b": "1217030",
+      "industry": "1141",
+      "short": "Fishing in Argyle",
+      "context": "Compare Argyle with Cape Breton Regional Municipality. Expand the employee counts to see how many fishing locations have just one to four employees. Seafood processors belong to a separate industry."
+    },
+    {
+      "slug": "vancouver-halifax-film",
+      "name": "How common are film and video businesses in Vancouver and Halifax?",
+      "a": "5915022",
+      "b": "1209034",
+      "industry": "5121",
+      "short": "Film in Vancouver and Halifax",
+      "context": "The City of Vancouver covers part of its metro area. Halifax Regional Municipality includes urban and rural communities. The film and video group covers several activities, including distribution and exhibition."
+    },
+    {
+      "slug": "niagara-whistler-restaurants",
+      "name": "Where do restaurants make up more of the local business mix?",
+      "a": "3526043",
+      "b": "5931020",
+      "industry": "7225",
+      "short": "Niagara Falls and Whistler",
+      "context": "Compare two visitor destinations. Check the size bands too. How many of the Whistler locations have at least 20 employees?"
+    },
+    {
+      "slug": "milton-waterloo-computers",
+      "name": "How big are computer services workplaces in Milton and Waterloo?",
+      "a": "3524009",
+      "b": "3530016",
+      "industry": "5415",
+      "short": "Computing in Milton",
+      "context": "Compare computer systems design and related services in two Ontario communities. Expand the size bands and look at the one-to-four group. Software publishers have a separate code."
+    }
+  ],
+  "aliases": {
+    "7225": "restaurants pizza cafes coffee fast food takeout dining",
+    "8111": "mechanics car shops auto repairs garages",
+    "5415": "IT tech computers programming developers consulting",
+    "5121": "film movies cinema studios",
+    "7211": "hotels motels lodging resorts",
+    "7224": "bars pubs nightclubs",
+    "5411": "lawyers law firms",
+    "4561": "pharmacies drugstores",
+    "8121": "hair salons barbers nails",
+    "6244": "childcare daycare",
+    "3118": "bakery bread",
+    "4571": "gas stations petrol",
+    "4592": "bookstores bookshops",
+    "6211": "doctors",
+    "6212": "dentists",
+    "7132": "casinos",
+    "4451": "supermarkets groceries",
+    "5182": "cloud servers data centres",
+    "1141": "fishery fisheries",
+    "4411": "car dealers",
+    "5312": "realtors",
+    "4595": "thrift second hand",
+    "2361": "home builders"
+  }
 }

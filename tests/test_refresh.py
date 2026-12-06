@@ -1,5 +1,6 @@
 """Exercise original and revised cells through the same official-format CSV adapter."""
 import csv
+import gzip
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
@@ -36,6 +37,7 @@ class RefreshTests(unittest.TestCase):
                 writer.writerow([dguid, name, industry, BANDS[1], 0, "", "Number", "units"])
                 writer.writerow([dguid, name, industry, BANDS[2], "", "x", "Number", "units"])
                 writer.writerow([dguid, name, "Other industry [5415]", BANDS[0], 10, "", "Number", "units"])
+                writer.writerow([dguid,name,"Total, all industries [1]", BANDS[0], 5000, "", "Number", "units"])
                 raw = BytesIO()
                 with ZipFile(raw, "w") as archive:
                     archive.writestr("33101176_MetaData.csv", 'Title,ID\n"' + edition["title"] + '",33101176\n')
@@ -48,3 +50,9 @@ class RefreshTests(unittest.TestCase):
                 self.assertEqual({area: cells[0] for area, cells in rows.items()},
                                  {"5915001": township_total, "5915002": 61, "1209034": 915, "205": 935})
                 self.assertEqual(rows["5915001"][1:4], [0, None, None])
+                expanded = Path(folder) / "expanded"
+                result = extract(raw, edition, dict(config, all_four_digit=True), expanded)
+                self.assertEqual(set(result["industries"]), {"7225","5415"})
+                self.assertEqual(json.loads((expanded/"totals.json").read_text())["5915001"][0],5000)
+                extra = json.loads(gzip.decompress((expanded/"groups-54.json.gz").read_bytes()))
+                self.assertEqual(extra["5415"]["5915001"][0],10)

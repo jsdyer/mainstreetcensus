@@ -1,6 +1,7 @@
 """Find the latest semiannual employer-location cube and retain a bounded industry extract."""
 import argparse
 import csv
+import gzip
 from datetime import datetime, timezone
 from io import BytesIO, TextIOWrapper
 import json
@@ -76,6 +77,8 @@ def extract(archive, edition, config, target):
             for row in rows:
                 group = row[i_group]
                 code = group.rpartition("[")[2].removesuffix("]")
+                if config.get("all_four_digit") and re.fullmatch(r"\d{4}", code):
+                    counts.setdefault(code, {})
                 if code not in counts and code != "1":
                     continue
                 if row[i_unit] != "Number" or row[i_scalar] != "units":
@@ -91,8 +94,7 @@ def extract(archive, edition, config, target):
                         raise ValueError("Ambiguous area identifier")
                     geo[area] = [config["names"].get(area,row[i_name]), dguid]
                 area = geo_codes[dguid]
-                if code == "1":
-                    continue
+                counts.setdefault(code, {})
                 label = group.rpartition(" [")[0]
                 if labels.setdefault(code,label) != label:
                     raise ValueError("Industry classification label changed inside one cube")
@@ -112,10 +114,23 @@ def extract(archive, edition, config, target):
             raise ValueError("Missing featured published employer-location total")
     target.mkdir()
     write(target/"geographies.json",geo)
+    # Keep old JSON paths and add compact deterministic sector archives for the build.
+    extra = {}
+    if "1" in counts:
+        write(target/"totals.json", counts.pop("1"))
+        del labels["1"]
+    elif config.get("all_four_digit"):
+        raise ValueError("Missing all-industry denominator")
     for code, records in counts.items():
-        write(target/(code+".json"), records)
+        if code in config["industries"]:
+            write(target/(code+".json"), records)
+        else:
+            extra.setdefault(code[:2], {})[code] = records
+    for sector, groups in extra.items():
+        raw = json.dumps(groups, separators=(",", ":")).encode()
+        (target/("groups-"+sector+".json.gz")).write_bytes(gzip.compress(raw, mtime=0))
     return {**edition, "industries": labels, "geographies":len(geo), "bands":BANDS,
-            "provinces":PROVINCES, "comparisons":config["comparisons"], "featured_areas":config["featured_areas"]}
+            "provinces":PROVINCES, "aliases":config.get("aliases",{}), "comparisons":config["comparisons"], "featured_areas":config["featured_areas"]}
 
 
 def main():
