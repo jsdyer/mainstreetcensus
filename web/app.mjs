@@ -80,6 +80,12 @@ function paint(record,places) {
       node("small",count(places[i].total)+" employer locations across all industries"));
     columns.append(card);
   });
+  const flips=industryMix(active,places,"","flip");
+  if (flips.length) {
+    const params=new URLSearchParams({...current.query,order:"flip"});
+    els.push(link("See where one place has more locations but the other has a larger share ("+flips.length+" industries) →",
+      loc+"?"+params+"#mix","flip-link"));
+  }
   els.push(columns,node("p","Compare the top bars for counts and the bottom bars for shares. Each pair has its own scale. A dash means the figure is unavailable.","small"));
   const detail=node("details"), table=node("table"), head=table.createTHead().insertRow(), body=table.createTBody();
   for (const label of ["Employees per location", ...record.areas.map(a=>a.name)]) {
@@ -107,7 +113,9 @@ function showMix() {
   const max=Math.max(0,...rows.flatMap(r=>raw?r.values:r.shares));
   one("mix-date").textContent=record.label+" · "+(raw?"Employer location counts":"Industry locations per 1,000 employer locations");
   one("legend").replaceChildren(...record.areas.map(key));
-  one("mix-status").textContent=rows.length ? "Showing "+shown.length+" of "+rows.length+" industries. "+(order==="gap"?"Industries missing either share come after comparable pairs. ":"")+"A dash means unavailable." : "No matching industry. Try a broader term or a four-digit code.";
+  one("mix-status").textContent=rows.length ? "Showing "+shown.length+" of "+rows.length+" industries. "+(order==="gap"?"Industries missing either share come after comparable pairs. ":"")+"A dash means unavailable." : order==="flip" ?
+    "No matching industries reverse the order. Try another comparison or choose Biggest gap." :
+    "No matching industry. Try a broader term or a four-digit code.";
   one("industries").replaceChildren(...shown.map(r=>{
     const a=link("",url({industry:r.code},"#result"),"mix-row");
     if (record.code===r.code) a.setAttribute("aria-current","true");
@@ -243,4 +251,24 @@ form.addEventListener("reset",event => {
 });
 groups.addEventListener("change",()=>update());
 for (const input of [aInput,bInput]) input.addEventListener("focus", () => input.select());
+// The dated examples remain tied to the latest edition even when exploring older comparisons.
+const findings=[...document.querySelectorAll(".finding")];
+if(findings.length){
+  const small=matchMedia("(max-width: 650px)");
+  let first=0;
+  function reveal(){
+    const size=small.matches?1:3;
+    const end=Math.min(first+size,findings.length);
+    findings.forEach((card,i)=>card.hidden=i<first || i>=end);
+    one("next-findings").hidden=findings.length<=size;
+    one("finding-status").textContent="Showing "+findings.slice(first,end).map(c=>c.firstChild.textContent).join(", ");
+  }
+  one("next-findings").onclick=()=>{
+    first+=small.matches?1:3;
+    if(first>=findings.length)first=0;
+    reveal();
+  };
+  small.addEventListener("change",()=>{first=small.matches?first:Math.floor(first/3)*3;reveal();});
+  reveal();
+}
 start();

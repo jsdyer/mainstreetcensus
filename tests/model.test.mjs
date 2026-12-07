@@ -27,6 +27,7 @@ test("shares can reverse raw counts, with missing pairs ranked after true zeros"
  assert.equal(perThousand(0,100),0);
  const rows=industryMix(edition,p,"","gap");
  assert.deepEqual(rows.map(r=>r.code),["7225","5415","1141"]);
+ assert.deepEqual(industryMix(edition,p,"","flip").map(r=>r.code),["7225"]);
  assert.deepEqual(rows[0].shares,[50,200]);
  assert.equal(industryMix(edition,p,"computers","gap")[0].code,"5415");
  assert.match(comparisonCSV(edition,geo,["205","1209034"],p),/"1141","Fishing","","1000",""/);

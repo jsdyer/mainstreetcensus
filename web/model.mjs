@@ -35,7 +35,8 @@ export function industryMix(edition, places, query, order) {
     const shares = values.map((v,i) => perThousand(v,places[i].total));
     const [a,b] = shares;
     const gap = a == null || b == null ? null : Math.abs(a-b);
-    return [{code,name,values,shares,score:({a,b,gap,countA:values[0],countB:values[1]})[order]}];
+    if (order==="flip" && (gap===null || (values[0]-values[1])*(a-b)>=0)) return [];
+    return [{code,name,values,shares,score:({a,b,gap,flip:gap,countA:values[0],countB:values[1]})[order]}];
   }).sort((a,b) => (b.score ?? -1)-(a.score ?? -1) || a.name.localeCompare(b.name));
 }
 

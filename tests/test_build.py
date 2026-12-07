@@ -33,6 +33,15 @@ class BuildTests(unittest.TestCase):
         build(cls.root);cls.dist=cls.root/"dist"
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
+    def test_highlights_compare_share_and_count_among_eligible_subdivisions(self):
+        from pages import highlights
+        entry=dict(provinces={"12":"NS"},id="test",label="Test",industries={"1141":"Fishing"})
+        geo={k:[k] for k in ("1200001","1200002","1200003","1200004","205")}
+        groups={"1141":dict(zip(geo,[[200],[250],[450],[None],[700]]))}
+        totals=dict(zip(geo,[[500],[1000],[499],[500],[800]]))
+        html=highlights(entry,geo,groups,totals)
+        self.assertIn("40.0%",html)
+        self.assertIn("a=1200001&amp;b=1200002",html)
     def test_dataset_distinguishes_employer_locations_and_reference_month(self):
         entry = json.loads((self.dist / "data/editions.json").read_text())["editions"][0]
         for path in ("index.html", "records/index.html"):

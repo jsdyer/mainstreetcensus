@@ -173,6 +173,47 @@ def write_region(stage, save, name, areas, entry, groups):
     save(route, title, desc, body, script="region.mjs")
 
 
+# Editorial choices of industries only. Places and values follow the newest edition.
+FEATURED_INDUSTRIES = [
+    ("1141", "Fishing"), ("5121", "Film and video"), ("7225", "Restaurants and takeout"),
+    ("7211", "Traveller accommodation"), ("8111", "Auto repair"), ("1113", "Fruit and tree nuts"),
+    ("5132", "Software publishers"), ("6244", "Child care"), ("4411", "Auto dealers"),
+    ("6212", "Dentists"), ("1114", "Greenhouses and nurseries"), ("4853", "Taxis and limousines"),
+]
+
+
+def highlights(entry, geo, groups, totals):
+    """Compare the share leader with the count leader, or the next share if they coincide."""
+    cards = []
+    for code, label in FEATURED_INDUSTRIES:
+        rows = [(key, cells[0], totals[key][0]) for key, cells in groups.get(code, {}).items()
+                if len(key) == 7 and (totals.get(key, [0])[0] or 0) >= 500 and cells[0] is not None]
+        if len(rows) < 2:
+            continue
+        rows.sort(key=lambda r: (-r[1]/r[2], area_name(r[0], geo, entry), r[0]))
+        a, n, total = rows[0]
+        if not n:
+            continue
+        largest = max(rows, key=lambda r:r[1])
+        b = (rows[1] if largest[0] == a else largest)[0]
+        href = compare_url("./", entry, code, a, b) + "#result"
+        share = n / total * 100
+        cards.append(f'<a class="finding" title="{e(entry["industries"][code])}" href="{e(href)}"><span>{e(label)}</span>'
+                     f'<strong>{e(area_name(a, geo, entry))}</strong><b>{share:.1f}%</b>'
+                     f'<small>{amount(n)} of {amount(total)} employer locations</small>'
+                     f'<span class="fraction" aria-hidden="true"><i style="width:{share:.5f}%"></i></span>'
+                     f'<u>Compare with {e(area_name(b, geo, entry))} →</u></a>')
+    if not cards:
+        return ""
+    return ('<section id="highlights" aria-labelledby="standouts"><div class="form-head">'
+            '<h2 id="standouts">Where does each industry have its biggest share?</h2>'
+            '<button id="next-findings" type="button" hidden>More industries ↻</button></div>'
+            f'<p class="small">{e(entry["label"])} · Among census subdivisions with at least 500 employer '
+            'locations and a published count for that industry. Each percentage is the industry’s share of local employer locations. '
+            'Ties show one place.</p><div id="findings">' + ''.join(cards) +
+            '</div><span class="sr" id="finding-status" role="status"></span></section>')
+
+
 def write_pages(stage, tool, template):
     data=stage/"data"
     archive=json.loads((data/"editions.json").read_text())
@@ -236,7 +277,7 @@ def write_pages(stage, tool, template):
 <section id="mix" class="panel"><p class="eyebrow" id="mix-date"></p><h2>What sets these places apart?</h2>
 <p>Start with the biggest differences in the local business mix. Pick any industry to see its counts and workplace sizes above.</p>
 <div class="fields"><label>Find an industry<input type="search" id="find" placeholder="Try coffee, film, dentists or a code"></label>
-<label>Order industries by<select id="order"><option value="gap">Biggest gap per 1,000</option><option value="a">Highest share in first place</option><option value="b">Highest share in second place</option><option value="countA">Most locations in first place</option><option value="countB">Most locations in second place</option></select></label></div>
+<label>Order industries by<select id="order"><option value="gap">Biggest gap per 1,000</option><option value="flip">Only where count and share disagree</option><option value="a">Highest share in first place</option><option value="b">Highest share in second place</option><option value="countA">Most locations in first place</option><option value="countB">Most locations in second place</option></select></label></div>
 <div id="legend" class="legend"></div><p class="small" id="mix-status" role="status"></p>
 <div id="industries"></div><button id="more-mix">Show more industries</button> <a id="csv">Download both places (CSV)</a>
 </section>
@@ -249,7 +290,8 @@ def write_pages(stage, tool, template):
 <p class="small" id="rank-status" role="status"></p><div id="ranking"></div><button id="more-places">Show more places</button>
 <p class="small">Only published values qualify. The minimum helps keep very small places from dominating the list. Remove it to explore smaller communities. Ties share a rank.</p></section></div>"""
     body=('<section class="intro"><p class="eyebrow">Canadian Business Counts</p><h1>What makes a town stand out?</h1>'
-          f'<p>Compare {len(groups):,} industries across {len(geo):,} Canadian places. A bigger city can have more shops, yet those shops can make up a smaller share of its businesses.</p>'
+          f'<p>Compare {len(groups):,} industries across {len(geo):,} Canadian places. <a class="choose" href="#compare">Choose your own places ↓</a></p>'
+          +highlights(entry,geo,groups,totals)+
           '<nav class="examples" aria-label="Try a comparison">'+examples+'</nav></section>'
           '<nav id="jumps" class="examples" hidden><a href="#result">Compare one industry</a><a href="#mix">Search all industries</a><a href="#leaders">Rank places</a></nav>'
           +controls+'<section class="comparison" id="result" aria-label="Comparison result">'+

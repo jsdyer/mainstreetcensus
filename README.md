@@ -3,7 +3,7 @@
 Compare Canadian employer-location counts across municipalities and metro areas. The [live comparison](https://coolcode.ca/mainstreetcensus/) opens on restaurants in the Township of Langley and the City of Langley. Change either place, the industry or the retained edition. The address bar preserves a completed comparison for sharing. The [public result directory](https://coolcode.ca/mainstreetcensus/records/) works without JavaScript.
 
 <!-- coolcode:guide -->
-Try auto repair in the two Langleys. The Township had more repair locations in June 2026, but the City had the higher share. Search the side-by-side industry list, change its order or download both places. Rank communities by share or count, change the minimum size and pick another place to compare. Open the employee ranges to see how many workplaces are small.
+Start with fishing, film or restaurants. Open a leading community to see the comparison behind its percentage, or cycle through more industries. Choose two places and find the industries where one has more locations but the other has a larger local share. Change the minimum size in the rankings to include smaller communities.
 <!-- /coolcode:guide -->
 
 ## Data and coverage
@@ -18,7 +18,12 @@ The first saved edition is **June 2026**, published 14 August 2026 in [table 33-
 
 The [Statistics Canada Open Licence](https://www.statcan.gc.ca/en/reference/licence) applies to the source data. A source check records the actual time the publisher catalogue and selected edition were read. **The publisher releases new tables semiannually; the collector checks monthly, at 14:19 UTC on the 15th.** Historic local extracts retain their own area and industry lists. A new snapshot from the same publication can replace that edition after a revision.
 
+The opening examples use the newest edition and the same 500-location threshold as the initial subdivision rankings. The numerator counts locations in the industry, and the denominator counts all employer locations in that subdivision. The comparison opens the share leader against the count leader. If one place leads on both, it opens the next place by share. Tied leaders use the first name in sorted order. The order-reversal filter requires two published counts, two positive denominators and different leaders by count and share. Ties and incomplete pairs stay out.
+
 ## Expand or customize
+
+Edit `FEATURED_INDUSTRIES` in `scripts/pages.py` to change the opening topics. Use an available four-digit group and a short label. The build recalculates the examples and skips groups without enough qualifying places. All examples remain links with JavaScript disabled.
+
 
 Keep `all_four_digit` enabled in `sources.json` to discover all published four-digit groups. The explicit `industries` list preserves required groups and their original JSON files. Additional groups use gzip archives by sector in the repository. The build expands them into the same per-industry format and makes a small lookup for each place. Add everyday search terms under `aliases`. Edit `sources.json` to change the required industry codes, featured seven-digit subdivision codes, names or comparison presets. Follow the exact NAICS and geography codes in the publisher's metadata CSV. All published census metro areas are profiled automatically. Add a short comparison label under `short` to feature it on the homepage. Keep the linked comparisons in `tool.json` aligned. Each industry, featured area and comparison receives a canonical HTML page. The build groups seven-digit census subdivision codes by their two-digit province/territory prefix. Each region with published geography gets a canonical page, a static table of the first 20 places in the default industry, a filterable view of every published industry total, and a CSV of published totals with their size-band cells. A shared ranking URL keeps the industry and community filter in its query string. For another edition, the collector discovers new Statistics Canada product IDs using the data table title in the WDS catalogue. Any changed dimension or unexpected observation causes a failed check before publication. Re-run with an updated reviewed mapping if Statistics Canada revises the classification.
 
