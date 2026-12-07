@@ -295,6 +295,8 @@ def write_pages(stage, tool, template):
           '<nav class="examples" aria-label="Try a comparison">'+examples+'</nav></section>'
           '<nav id="jumps" class="examples" hidden><a href="#result">Compare one industry</a><a href="#mix">Search all industries</a><a href="#leaders">Rank places</a></nav>'
           +controls+'<section class="comparison" id="result" aria-label="Comparison result">'+
+          '<noscript><p>Changing a comparison requires JavaScript. The chart below always shows the opening example. '
+          '<a href="records/">Browse saved place and industry profiles</a> without JavaScript.</p></noscript>'+
           chart(entry,default["industry"],geo,groups[default["industry"]],default["a"],default["b"],totals)+
           '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p>'+explore+
           '<section><h2>Explore local results</h2>'+links([("records/"+c["slug"]+"/",c["name"]) for c in comp]+[("records/","All industry and place profiles")])+'</section>'

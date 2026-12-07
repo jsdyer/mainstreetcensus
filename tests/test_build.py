@@ -34,6 +34,7 @@ class BuildTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
     def test_highlights_compare_share_and_count_among_eligible_subdivisions(self):
+        self.assertIn("Changing a comparison requires JavaScript",(self.dist/"index.html").read_text())
         from pages import highlights
         entry=dict(provinces={"12":"NS"},id="test",label="Test",industries={"1141":"Fishing"})
         geo={k:[k] for k in ("1200001","1200002","1200003","1200004","205")}
