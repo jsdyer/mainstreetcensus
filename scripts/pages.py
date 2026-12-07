@@ -40,6 +40,16 @@ def compare_url(prefix, entry, code, a, b):
 
 def prepare_edition(base, entry):
     """Expand the compact source files and publish small independent place lookups."""
+    snapshot = base/"snapshot.json.gz"
+    if snapshot.exists():
+        saved = json.loads(gzip.decompress(snapshot.read_bytes()))
+        if set(saved) != set(entry["industries"]) | {"geographies", "totals"}:
+            raise ValueError("Historical snapshot differs from its edition index")
+        for name, rows in saved.items():
+            if name not in ("geographies", "totals") and not (name.isdigit() and len(name)==4):
+                raise ValueError("Invalid historical industry code")
+            (base/(name+".json")).write_text(json.dumps(rows, separators=(",", ":"), ensure_ascii=False))
+        snapshot.unlink()
     for bundle in base.glob("groups-*.json.gz"):
         for code, records in json.loads(gzip.decompress(bundle.read_bytes())).items():
             if code not in entry["industries"] or (base/(code+".json")).exists():
@@ -264,11 +274,22 @@ def write_pages(stage, tool, template):
             region = REGION_NAMES[entry["provinces"][code[:2]]]
             regions.setdefault(region, {})[code] = name
     region_links = [(region_route(name), name) for name in sorted(regions)]
+    editions = archive["editions"]
+    catalogue = '<details id="edition-list"><summary>Which places and industries does each edition cover?</summary>'
+    catalogue += ('<p>Each row links to the original Statistics Canada table. The earliest tables cover fewer communities. '
+                  'The census boundaries changed in June 2022. The tables switched from NAICS 2017 to NAICS 2022 in December 2022.</p>'
+                  '<table><thead><tr><th scope="col">Source table</th><th scope="col">Places</th><th scope="col">Industries</th></tr></thead><tbody>')
+    for saved in editions:
+        source = "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+saved["id"]+"01"
+        catalogue += ('<tr><th scope="row">'+anchor(source, saved["label"])+'</th>'
+                      f'<td>{saved["geographies"]:,}</td><td>{len(saved["industries"]):,}</td></tr>')
+    catalogue += '</tbody></table></details>'
     controls=('<form id="compare" hidden><div class="form-head"><h2>Compare two places</h2><button type="reset" class="quiet">Use Langley example</button></div>'
               '<div class="fields"><label for="industry">Industry<select id="industry"></select></label>'
               '<label for="edition">Source edition<select id="edition"></select></label>'
               '<label for="area-a">First place<input id="area-a" list="places" required autocomplete="off"></label>'
               '<label for="area-b">Second place<input id="area-b" list="places" required autocomplete="off"></label></div>'
+              '<p id="coverage" class="small"></p><p class="small">Read each edition separately. Boundary, classification and register changes can affect counts. Statistics Canada advises against using them as a time series.</p>'
               '<datalist id="places"></datalist><p id="hint" class="small">Type a municipality or metro area and choose a matching boundary.</p>'
               '<button>Compare locations</button> <span id="feedback" role="status"></span></form>')
     examples = "".join(anchor(compare_url("./",entry,c["industry"],c["a"],c["b"])+"#result",c["short"])
@@ -290,17 +311,17 @@ def write_pages(stage, tool, template):
 <p class="small" id="rank-status" role="status"></p><div id="ranking"></div><button id="more-places">Show more places</button>
 <p class="small">Only published values qualify. The minimum helps keep very small places from dominating the list. Remove it to explore smaller communities. Ties share a rank.</p></section></div>"""
     body=('<section class="intro"><p class="eyebrow">Canadian Business Counts</p><h1>What makes a town stand out?</h1>'
-          f'<p>Compare {len(groups):,} industries across {len(geo):,} Canadian places. <a class="choose" href="#compare">Choose your own places ↓</a></p>'
+          f'<p>The {e(entry["label"])} edition covers {len(groups):,} industries across {len(geo):,} Canadian places. Choose from {len(editions)} editions going back to {e(editions[-1]["label"])}. <a class="choose" href="#compare">Choose your own places ↓</a></p>'
           +highlights(entry,geo,groups,totals)+
           '<nav class="examples" aria-label="Try a comparison">'+examples+'</nav></section>'
           '<nav id="jumps" class="examples" hidden><a href="#result">Compare one industry</a><a href="#mix">Search all industries</a><a href="#leaders">Rank places</a></nav>'
-          +controls+'<section class="comparison" id="result" aria-label="Comparison result">'+
+          +controls+catalogue+'<p id="changed-selection" role="status" hidden></p><section class="comparison" id="result" aria-label="Comparison result">'+
           '<noscript><p>Changing a comparison requires JavaScript. The chart below always shows the opening example. '
           '<a href="records/">Browse saved place and industry profiles</a> without JavaScript.</p></noscript>'+
           chart(entry,default["industry"],geo,groups[default["industry"]],default["a"],default["b"],totals)+
           '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p>'+explore+
-          '<section><h2>Explore local results</h2>'+links([("records/"+c["slug"]+"/",c["name"]) for c in comp]+[("records/","All industry and place profiles")])+'</section>'
-          +'<section><h2>Browse communities by province or territory</h2>'
+          f'<section><h2>Explore local results · {e(entry["label"])}</h2>'+links([("records/"+c["slug"]+"/",c["name"]) for c in comp]+[("records/","All industry and place profiles")])+'</section>'
+          +f'<section><h2>Browse communities by province or territory · {e(entry["label"])}</h2>'
           +links([("records/"+path, name) for path, name in region_links])+'</section><div id="edition-note">'+source_note(entry)+'</div>')
     save("", "Compare Canadian business locations by industry and place",tool["description"],body,script="app.mjs")
     for name, areas in regions.items():

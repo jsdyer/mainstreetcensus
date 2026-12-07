@@ -32,7 +32,7 @@ def fetch(url, limit):
     return data
 
 
-def discover(cubes):
+def discover(cubes, requested=None):
     editions = []
     for cube in cubes:
         title = cube.get("cubeTitleEn", "")
@@ -48,6 +48,10 @@ def discover(cubes):
                          "release": cube["releaseTime"][:10], "title": title})
     if not editions:
         raise ValueError("No matching local employer location table in the publisher catalogue")
+    if requested:
+        editions = [item for item in editions if item["period"] == requested]
+        if not editions:
+            raise ValueError("No matching edition for "+requested)
     return max(editions, key=lambda e: (e["period"], e["release"], e["id"]))
 
 
@@ -58,6 +62,7 @@ def write(path, obj):
 def extract(archive, edition, config, target):
     product = edition["id"]
     labels, geo, counts = {}, {}, {code:{} for code in config["industries"]}
+    legacy_codes = {}
     with ZipFile(archive) as z:
         if sum(i.file_size for i in z.infolist()) > 512_000_000:
             raise ValueError("Unexpected uncompressed cube size")
@@ -67,12 +72,19 @@ def extract(archive, edition, config, target):
             identity = next(metadata)
             if identity[:2] != [edition["title"], product]:
                 raise ValueError("Table identity differs from the catalogue")
+            if product == "33100576":
+                # June 2022 omits A in some subdivision DGUIDs. Verify against
+                # the same table's geography member before using the numeric code.
+                for meta in metadata:
+                    if len(meta) >= 4 and meta[0] == "1" and re.fullmatch(r"\[\d{7}\]", meta[2]):
+                        legacy_codes[meta[3]] = (meta[1], meta[2][1:-1])
         with z.open(product+".csv") as source:
             rows = csv.reader(TextIOWrapper(source, encoding="utf-8-sig", newline=""))
             fields = next(rows)
             i_geo,i_name,i_group,i_band,i_value,i_status,i_unit,i_scalar = map(fields.index,(
                 "DGUID","GEO",NAICS,"Employment size","VALUE","STATUS","UOM","SCALAR_FACTOR"))
             band_ids = {name:i for i,name in enumerate(BANDS)}
+            coordinate = fields.index("COORDINATE") if legacy_codes else None
             geo_codes = {}
             for row in rows:
                 group = row[i_group]
@@ -86,9 +98,14 @@ def extract(archive, edition, config, target):
                 dguid = row[i_geo]
                 if dguid not in geo_codes:
                     match = re.fullmatch(r"\d{4}(?:A0005(\d{7})|S0503(\d{3}))", dguid)
-                    if not match:
+                    if match:
+                        area = match[1] or match[2]
+                    elif legacy_codes and re.fullmatch(r"20210005\d{7}", dguid):
+                        area = dguid[-7:]
+                        if legacy_codes.get(row[coordinate].split(".")[0]) != (row[i_name], area):
+                            raise ValueError("Subdivision differs from June 2022 metadata: "+dguid)
+                    else:
                         raise ValueError("Unknown boundary type: "+dguid)
-                    area = match[1] or match[2]
                     geo_codes[dguid] = area
                     if area in geo:
                         raise ValueError("Ambiguous area identifier")
@@ -135,24 +152,48 @@ def extract(archive, edition, config, target):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--backfill", metavar="YYYY-MM", help="Import one older edition without changing the latest check time")
     parser.add_argument("--catalogue",type=Path,help="Replay a saved official WDS catalogue")
     parser.add_argument("--zip",type=Path,help="Replay the matching official English table export")
     args = parser.parse_args()
     config = json.loads((ROOT/"sources.json").read_text())
     catalogue = args.catalogue.read_bytes() if args.catalogue else fetch(CATALOGUE,32_000_000)
-    edition = discover(json.loads(catalogue))
+    edition = discover(json.loads(catalogue), args.backfill)
     data = ROOT/"web/data"
     data.mkdir(parents=True,exist_ok=True)
     index = data/"editions.json"
     previous = json.loads(index.read_text()) if index.exists() else {"editions":[]}
-    if previous["editions"] and previous["editions"][0]["period"] > edition["period"]:
+    if args.backfill:
+        if not previous["editions"] or previous["editions"][0]["period"] <= edition["period"]:
+            raise ValueError("Backfill requires a period older than the current edition")
+        # Discover the historical classification independently. Only the opening
+        # comparison is required. Do not apply modern retail aliases to 2017 codes.
+        config = dict(config, all_four_digit=True, industries=[], aliases={},
+                      comparisons=config["comparisons"][:1], featured_areas=[])
+    elif previous["editions"] and previous["editions"][0]["period"] > edition["period"]:
         raise ValueError("Source catalogue regressed to an earlier edition")
     archive = args.zip or BytesIO(fetch(f"https://www150.statcan.gc.ca/n1/tbl/csv/{edition['id']}-eng.zip",100_000_000))
     with TemporaryDirectory(dir=data) as temp:
         stage = Path(temp)/edition["id"]
         entry = extract(archive,edition,config,stage)
+        if args.backfill:
+            # Store one deterministic compressed snapshot. The offline builder
+            # expands it to the usual per-industry and per-place browser requests.
+            bundle = {}
+            for sector in sorted(stage.glob("groups-*.json.gz")):
+                bundle.update(json.loads(gzip.decompress(sector.read_bytes())))
+                sector.unlink()
+            for name in ("geographies", "totals"):
+                path = stage/(name+".json")
+                bundle[name] = json.loads(path.read_text())
+                path.unlink()
+            raw = json.dumps(bundle, separators=(",", ":"), ensure_ascii=False).encode()
+            (stage/"snapshot.json.gz").write_bytes(gzip.compress(raw, mtime=0))
+            entry["imported_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         entries = [entry]+[item for item in previous["editions"] if item["id"]!=edition["id"]]
-        write(Path(temp)/"editions.json", {"checked_at":datetime.now(timezone.utc).isoformat(timespec="seconds"), "editions":entries})
+        entries.sort(key=lambda item: (item["period"], item["release"], item["id"]), reverse=True)
+        checked = previous["checked_at"] if args.backfill else datetime.now(timezone.utc).isoformat(timespec="seconds")
+        write(Path(temp)/"editions.json", {"checked_at":checked, "editions":entries})
         dest = data/entry["id"]
         if dest.exists():
             dest.rename(Path(temp)/"previous")

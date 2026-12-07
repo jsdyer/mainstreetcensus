@@ -64,3 +64,9 @@ details{margin-top:1.2rem}summary{cursor:pointer;font-weight:650;color:var(--tea
 @media(max-width:650px){#findings {grid-template-columns:1fr}#highlights h2{margin:0}.finding{padding:.8rem}}
 
 body:has(#compare[hidden]) .choose{display:none}
+
+#edition-list{margin:.8rem 0;max-width:42rem}
+#edition-list table th:first-child{width:44%}
+#edition-list td,#edition-list th:not(:first-child){text-align:right}
+#coverage{font-weight:650;margin-bottom:.2rem}
+#changed-selection{border-left:4px solid var(--orange);padding:.7rem 1rem;background:#fff0df;overflow-wrap:anywhere}

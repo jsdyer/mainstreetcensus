@@ -25,7 +25,7 @@
   "access": "browser",
   "data_info": {
     "mode": "snapshot",
-    "detail": "Statistics Canada’s semiannual Canadian Business Counts table reports employer locations by industry, geography and employee-size band. The source catalogue is checked monthly.",
+    "detail": "Choose a Statistics Canada edition from June 2020 onward. Each counts employer locations by industry, place and workplace size. Coverage varies. The catalogue is checked monthly.",
     "cadence": "Monthly",
     "probes": [
       {

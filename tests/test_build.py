@@ -145,7 +145,26 @@ class BuildTests(unittest.TestCase):
                   {"cubeTitleEn":PREFIX+"December 2026","productId":33109999,"releaseTime":"2027-02-19T00:00:00Z"},
                   {"cubeTitleEn":PREFIX.replace("with employees","without employees")+"June 2027","productId":33100001,"releaseTime":"2027-08-01"}]
         self.assertEqual(discover(fixtures)["id"],"33109999")
+        self.assertEqual(discover(fixtures,"2026-06")["id"],"33101176")
+        with self.assertRaises(ValueError): discover(fixtures,"2020-12")
         with self.assertRaises(ValueError): discover([])
+
+    def test_historical_tables_and_original_geography_ids(self):
+        data=self.dist/"data"
+        entries=json.loads((data/"editions.json").read_text())["editions"]
+        periods=[e["period"] for e in entries]
+        self.assertEqual(periods,sorted(periods,reverse=True))
+        self.assertTrue({f"{y}-{m}" for y in range(2020,2026) for m in ("06","12")} <= set(periods))
+        page=(self.dist/"index.html").read_text()
+        for ed in entries:
+            folder=data/ed["id"]
+            self.assertIn("pid="+ed["id"]+"01",page)
+            self.assertEqual(len(json.loads((folder/"bases.json").read_text())),ed["geographies"])
+            self.assertFalse((folder/"snapshot.json.gz").exists())
+            self.assertTrue((folder/"mix/5915001.json").exists())
+            self.assertTrue(all((folder/(code+".json")).exists() for code in ed["industries"]))
+        self.assertEqual(json.loads((data/"33100269/7225.json").read_text())["5915001"][0],244)
+        self.assertEqual(json.loads((data/"33100576/geographies.json").read_text())["1001113"],["Trepassey","202100051001113"])
     def test_size_bands_are_locations_and_total_not_a_band(self):
         self.assertEqual(BANDS[0],"Total, with employees")
         self.assertIn("500 plus employees",BANDS[1:])

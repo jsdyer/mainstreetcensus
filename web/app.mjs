@@ -208,6 +208,7 @@ async function update(replaceURL = true) {
 
 async function choosePeriod(edition, values, updateURL) {
   const version = ++request;
+  stamp.textContent = "Loading "+edition.label+"…";
   const nextGeo = await read(edition.id+"/geographies.json");
   if (version !== request) return;
   active = edition; geo = nextGeo;
@@ -215,6 +216,20 @@ async function choosePeriod(edition, values, updateURL) {
   choices = new Map(opts.flatMap(o=>[[o.label,o.code],[o.code,o.code]]));
   const byCode = new Map(opts.map(o=>[o.code,o.label]));
   const state = selection(values,active,geo);
+  const changes = [];
+  if (values.get("edition") && values.get("edition") !== active.id)
+    changes.push("The requested edition is unavailable. Showing "+active.label+".");
+  for (const id of ["a","b","industry"]) {
+    const requested = values.get(id);
+    if (requested && requested !== state[id]) {
+      const replacement = id==="industry" ? active.industries[state.industry] : byCode.get(state[id]);
+      changes.push((id==="industry" ? "Industry " : "Place ")+requested+" is absent from "+active.label+". Showing "+replacement+" instead.");
+    }
+  }
+  const notice=one("changed-selection");
+  notice.textContent=changes.join(" ");
+  notice.hidden=!changes.length;
+  one("coverage").textContent=active.label+" covers "+count(active.geographies)+" places and "+count(Object.keys(active.industries).length)+" industry groups. The rankings and CSV use this edition.";
   one("places").replaceChildren(...opts.map(o=>new Option(o.label,o.label)));
   groups.replaceChildren(...Object.entries(active.industries).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,label])=>new Option(label+" ("+k+")",k)));
   const scope=one("scope");
@@ -227,7 +242,7 @@ async function choosePeriod(edition, values, updateURL) {
   }
   groups.value = state.industry; periods.value = active.id;
   aInput.value = byCode.get(state.a); bInput.value = byCode.get(state.b);
-  await update(updateURL);
+  await update(updateURL || changes.length>0);
 }
 async function start() {
   try {
@@ -244,12 +259,12 @@ periods.addEventListener("change",async() => {
   try { await choosePeriod(archive.editions.find(e=>e.id===periods.value), values, true); }
   catch { periods.value = active.id; fail("Could not load this edition. Try again."); }
 });
-form.addEventListener("submit",event => {event.preventDefault();update().then(()=>{if(current && stamp.textContent.startsWith("Showing")) result.scrollIntoView();});});
+form.addEventListener("submit",event => {event.preventDefault();one("changed-selection").hidden=true;update().then(()=>{if(current && stamp.textContent.startsWith("Showing")) result.scrollIntoView();});});
 form.addEventListener("reset",event => {
   event.preventDefault();
   choosePeriod(archive.editions[0],new URLSearchParams(),true).catch(()=>fail("Could not load the opening comparison."));
 });
-groups.addEventListener("change",()=>update());
+groups.addEventListener("change",()=>{one("changed-selection").hidden=true;update();});
 for (const input of [aInput,bInput]) input.addEventListener("focus", () => input.select());
 // The dated examples remain tied to the latest edition even when exploring older comparisons.
 const findings=[...document.querySelectorAll(".finding")];
