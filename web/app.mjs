@@ -1,4 +1,4 @@
-import {options, selection, compare, perThousand, industryMix, rankPlaces, comparisonCSV} from "./model.mjs";
+import {options, selection, compare, perThousand, concentration, ratioLabel, industryMix, rankPlaces, comparisonCSV} from "./model.mjs";
 
 const one = id => document.getElementById(id);
 const form = one("compare"), groups = one("industry"), periods = one("edition");
@@ -49,21 +49,52 @@ function key(area,i) {
   const n=node("span",area.name,"key k"+i);
   n.title=area.boundary+" · "+area.code;return n;
 }
+function showConcentration(record, places, counts, shares) {
+  const [a,b]=record.areas, [first,reference]=shares;
+  const ratio=concentration(first,reference);
+  const box=node("div",null,"concentration"), text=node("p",null,"insight");
+  const reverse=link("Swap places",url({a:b.code,b:a.code},"#result"),"reverse");
+  reverse.title="Use "+a.name+" as the reference";
+  box.append(text);
+  if (a.code===b.code) {
+    text.textContent="Both selections refer to the same place. Choose another place to compare shares.";
+    return box;
+  }
+  box.append(reverse);
+  if (ratio===null) {
+    text.textContent=reference===0
+      ? "A ratio needs a nonzero reference. "+b.name+" reports zero locations in this industry."
+      : "A comparison needs a published industry count and a positive total for each place. Missing counts stay unknown.";
+  } else {
+    if (ratio===0) text.textContent=a.name+" reports zero locations in this industry. Its share is zero.";
+    else text.append("This industry’s share of employer locations in ",node("b",a.name)," is ",
+      node("strong",ratioLabel(ratio)), " its share in ",node("b",b.name),".");
+    const flip=(counts[0]-counts[1])*(first-reference)<0;
+    const note=flip
+      ? "The order flips. "+(first>reference?a.name:b.name)+" has the larger share despite having fewer locations ("+
+        count(Math.min(...counts))+" vs "+count(Math.max(...counts))+")."
+      : first===reference ? "Both places have the same share."
+      : "The gap is "+rate(Math.abs(first-reference))+" per 1,000 employer locations.";
+    box.append(node("p",note,"ratio-note"));
+    const steps=node("details"), list=node("ul");
+    record.areas.forEach((area,i)=>{
+      list.append(node("li",area.name+" · "+count(counts[i])+" of "+count(places[i].total)+
+        " employer locations ("+rate(shares[i])+" per 1,000)."));
+    });
+    const fractions=places.map((place,i)=> "("+count(counts[i])+" ÷ "+count(place.total)+")");
+    steps.append(node("summary","How is the comparison calculated?"),list,
+      node("p",fractions.join(" ÷ ")+" → "+ratioLabel(ratio)),
+      node("p","Divide the first share by the second before rounding. 2× means twice the share, 1× means equal shares and 0.5× means half the share. This location quotient measures the local business mix. It cannot tell you how many people work there or whether there is unmet demand."));
+    box.append(steps);
+  }
+  if (a.boundary!==b.boundary) box.append(node("p","These boundaries may overlap. A metro area can include the selected community. Avoid adding their counts.","boundary-warning"));
+  return box;
+}
 function paint(record,places) {
   const heading=node("p",record.label+" · NAICS "+record.code,"eyebrow");
   const counts=record.areas.map(a=>a.values[0]);
   const shares=counts.map((v,i)=>perThousand(v,places[i].total));
-  const els=[heading,node("h2",record.industry)];
-  if (shares.every(v=>v!=null)) {
-    const [a,b]=record.areas.map(r=>r.name);
-    const gap=Math.abs(shares[0]-shares[1]);
-    const flip=(counts[0]-counts[1])*(shares[0]-shares[1])<0;
-    const leader=shares[0]>shares[1]?a:b, other=shares[0]>shares[1]?b:a;
-    const explanation=flip ? "The order flips. "+other+" leads on the number of locations. "+leader+" leads on their share of all local employer locations."
-      : !gap ? "This industry has the same share of employer locations in both selections."
-      : leader+" has the higher share. The gap is "+rate(gap)+" per 1,000 employer locations.";
-    els.push(node("p",explanation,"insight"));
-  }
+  const els=[heading,node("h2",record.industry),showConcentration(record,places,counts,shares)];
   const ranked=rankPlaces(active,geo,current.rows,current.bases,{scope:"local",minimum:500,rank:"share",town:""});
   for (const area of new Set(record.areas.map(a=>a.code))) {
     const hit=ranked.find(r=>r.code===area);
@@ -80,13 +111,13 @@ function paint(record,places) {
       node("small",count(places[i].total)+" employer locations across all industries"));
     columns.append(card);
   });
+  els.push(columns,node("p","Top bars compare counts. Bottom bars compare shares. Each pair has its own scale. A dash means unavailable.","small"));
   const flips=industryMix(active,places,"","flip");
   if (flips.length) {
     const params=new URLSearchParams({...current.query,order:"flip"});
     els.push(link("See where one place has more locations but the other has a larger share ("+flips.length+" industries) →",
       loc+"?"+params+"#mix","flip-link"));
   }
-  els.push(columns,node("p","Compare the top bars for counts and the bottom bars for shares. Each pair has its own scale. A dash means the figure is unavailable.","small"));
   const detail=node("details"), table=node("table"), head=table.createTHead().insertRow(), body=table.createTBody();
   for (const label of ["Employees per location", ...record.areas.map(a=>a.name)]) {
     const cell=node("th",label);cell.scope="col";head.append(cell);
@@ -108,7 +139,9 @@ function paint(record,places) {
 function showMix() {
   const {record,places}=current;
   const order=one("order").value, raw=order.startsWith("count");
-  const rows=industryMix(active,places,one("find").value,order);
+  const relative=order==="relative";
+  const [a,b]=record.areas;
+  const rows=relative && a.code===b.code ? [] : industryMix(active,places,one("find").value,order);
   const shown=rows.slice(0,mixLimit);
   const max=Math.max(0,...rows.flatMap(r=>raw?r.values:r.shares));
   one("mix-date").textContent=record.label+" · "+(raw?"Employer location counts":"Industry locations per 1,000 employer locations");
@@ -116,6 +149,13 @@ function showMix() {
   one("mix-status").textContent=rows.length ? "Showing "+shown.length+" of "+rows.length+" industries. "+(order==="gap"?"Industries missing either share come after comparable pairs. ":"")+"A dash means unavailable." : order==="flip" ?
     "No matching industries reverse the order. Try another comparison or choose Biggest gap." :
     "No matching industry. Try a broader term or a four-digit code.";
+  if (relative) {
+    const description=rows.length
+      ? "Showing "+shown.length+" of "+rows.length+" comparable industries. The reference is "+b.name+". A few locations can produce a large ratio. Check the counts."
+      : a.code===b.code ? "Choose two different places to compare shares." : "No comparable industries. Try a different search or reference place.";
+    one("mix-status").textContent=description+" Ratios need both shares and a nonzero second share."+
+      (a.boundary!==b.boundary ? " Metro areas can overlap their communities." : "");
+  }
   one("industries").replaceChildren(...shown.map(r=>{
     const a=link("",url({industry:r.code},"#result"),"mix-row");
     if (record.code===r.code) a.setAttribute("aria-current","true");
@@ -127,6 +167,10 @@ function showMix() {
       line.append(node("span",record.areas[i].name+" ","sr"),track(v,max,i),node("b",raw?count(v):rate(v)));
       bars.append(line);
     });
+    if (relative) {
+      name.append(node("strong",ratioLabel(r.relative)+" the reference share","ratio-score"));
+      bars.append(node("small",count(r.values[0])+" vs "+count(r.values[1])+" locations","ratio-counts"));
+    }
     a.append(name,bars);return a;
   }));
   one("more-mix").hidden=shown.length===rows.length;
@@ -167,6 +211,8 @@ for (const id of inputs) one(id).addEventListener("input",()=>{
   if (id==="find" || id==="order") mixLimit=8;else placeLimit=10;
   history.replaceState(null,"",url());
   result.querySelector(".share").href=url({},"#result");
+  const reverse=result.querySelector(".reverse");
+  if (reverse) reverse.href=url({a:current.query.b,b:current.query.a},"#result");
   showMix();showRanks();
 });
 one("more-mix").onclick=()=>{mixLimit+=30;showMix();};

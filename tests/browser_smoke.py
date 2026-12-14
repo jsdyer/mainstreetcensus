@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
+import csv
 import os
 import threading
 import json
@@ -52,6 +53,7 @@ def main():
                 pg.get_by_label("Second place",exact=True).fill("Halifax metro area · 205")
                 pg.get_by_role("button",name="Compare locations").click()
                 expect(pg.locator("#result")).to_contain_text(f'{rows["1209034"][0]:,}')
+                expect(pg.locator(".boundary-warning")).to_contain_text("boundaries may overlap")
                 pg.get_by_text("See counts by employee-size band").click()
                 expect(pg.locator("#result table tbody tr")).to_have_count(8)
                 pg.reload();expect(pg.get_by_label("Second place",exact=True)).to_have_value("Halifax metro area · 205")
@@ -102,6 +104,35 @@ def main():
                 expect(native.get_by_role("link", name="Download all regional industries and size bands (CSV)")).to_be_visible()
                 assert native.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 pg.set_viewport_size({"width":320,"height":800})
+                pg.goto(url+"?edition=33101176&industry=8111&a=5915002&b=5915001#result")
+                expect(pg.locator(".insight strong")).to_have_text("3.46×")
+                pg.locator(".concentration summary").click()
+                expect(pg.locator(".concentration details")).to_contain_text("60 of 1,233")
+                expect(pg.locator(".concentration details")).to_contain_text("(60 ÷ 1,233) ÷ (92 ÷ 6,542) → 3.46×")
+                pg.select_option("#order","relative")
+                pg.fill("#find","8111")
+                expect(pg.locator(".ratio-score")).to_contain_text("3.46×")
+                assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                pg.locator(".reverse").click()
+                expect(pg.locator(".insight strong")).to_have_text("0.29×")
+                expect(pg.locator("#find")).to_have_value("8111")
+                expect(pg.locator("#order")).to_have_value("relative")
+                expect(pg.locator("#edition")).to_have_value("33101176")
+                with pg.expect_download() as saved:
+                    pg.locator("#csv").click()
+                with saved.value.path().open() as stream:
+                    repair = [row for row in csv.DictReader(stream) if row["NAICS"]=="8111"]
+                assert len(repair)==2 and repair[0]["Reference DGUID"]==repair[1]["DGUID"]
+                assert round(float(repair[0]["Share relative to reference (x)"]),2)==0.29
+                pg.goto(url+"?industry=8111&a=5915001&b=5915001&order=relative#result")
+                expect(pg.locator(".insight")).to_contain_text("same place")
+                expect(pg.locator("#mix-status")).to_contain_text("two different places")
+                expect(pg.locator(".reverse")).to_have_count(0)
+                pg.goto(url+"?edition=33101176&industry=3255&a=5915002&b=5915001&order=relative&find=3255#result")
+                expect(pg.locator(".insight")).to_contain_text("Missing counts stay unknown")
+                expect(pg.locator(".ratio-score")).to_have_count(0)
+                pg.goto(url+"?edition=33100269&industry=8111&a=5915002&b=5915001#result")
+                expect(pg.locator(".insight strong")).to_have_text("3.66×")
                 pg.goto(url+"?industry=8111&a=5915001&b=5915002#mix")
                 expect(pg.locator("#mix")).to_be_visible()
                 expect(pg.locator("#industries a").first).to_contain_text("Automotive repair")

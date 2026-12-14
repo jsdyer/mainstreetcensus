@@ -71,6 +71,18 @@ class BuildTests(unittest.TestCase):
                 if parts.scheme or parts.netloc or href.startswith("#"):continue
                 target=(path.parent/parts.path).resolve()
                 self.assertTrue(target.exists(),str(target))
+    def test_static_share_comparison_requires_published_values_and_nonzero_reference(self):
+        from pages import chart
+        entry=dict(provinces={"59":"BC"},label="Test",industries={"8111":"Auto repair"},bands=["Total"])
+        a,b="5915002","5915001"
+        geo={a:["City"],b:["Township"]}
+        def render(first,second):
+            return chart(entry,"8111",geo,{a:[first],b:[second]},a,b,{a:[1233],b:[6542]})
+        self.assertIn("<strong>3.46×</strong>",render(60,92))
+        self.assertIn("<strong>0×</strong>",render(0,92))
+        self.assertNotIn("×",render(60,0))
+        self.assertNotIn("×",render(None,92))
+
     def test_langley_halifax_and_industries(self):
         index=json.loads((self.dist/"data/editions.json").read_text())
         ed=index["editions"][0]

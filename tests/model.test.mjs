@@ -18,7 +18,7 @@ test("missing counts are distinct from a published zero",()=>{
  assert.equal(r.areas[0].boundary,"Metro area");
 });
 
-import {industryMix,perThousand,rankPlaces,comparisonCSV} from "../web/model.mjs";
+import {industryMix,perThousand,rankPlaces,comparisonCSV,concentration,ratioLabel} from "../web/model.mjs";
 test("shares can reverse raw counts, with missing pairs ranked after true zeros",()=>{
  const edition={...e,aliases:{5415:"computers"},industries:{...e.industries,1141:"Fishing"}};
  const p=[{total:1000,counts:{7225:50,5415:0}},{total:100,counts:{7225:20,5415:0,1141:30}}];
@@ -42,4 +42,25 @@ test("rank before filtering, exclude overlapping metro areas, keep exact ties",(
  assert.equal(rank({minimum:500,town:"other"})[0].position,2);
  assert.equal(rank({scope:"metro"})[0].code,"205");
  assert.equal(rank({scope:"12",rank:"count"})[0].code,"1209034");
+});
+test("share ratio uses unrounded shares with the second place as reference",()=>{
+ const city=perThousand(60,1233), township=perThousand(92,6542);
+ assert.equal(ratioLabel(concentration(city,township)),"3.46×");
+ assert.equal(ratioLabel(concentration(township,city)),"0.29×");
+ assert.equal(ratioLabel(concentration(1,1)),"1×");
+ assert.equal(ratioLabel(concentration(1.001,1)),"≈1×");
+ assert.equal(ratioLabel(concentration(.001,1)),"<0.01×");
+ assert.equal(ratioLabel(concentration(0,1)),"0×");
+ for (const pair of [[0,0],[1,0],[null,1],[1,null],[1,Infinity]]) assert.equal(concentration(...pair),null);
+});
+test("ratio ranking and export distinguish zero numerator, missing data and identical places",()=>{
+ const ed={...e,id:"test",industries:{...e.industries,1141:"Fishing",8111:"Repairs"}};
+ const p=[{total:200,counts:{7225:20,5415:0,1141:5}},{total:600,counts:{7225:30,5415:50,1141:0,8111:2}}];
+ assert.deepEqual(industryMix(ed,p,"","relative").map(r=>[r.code,r.relative]),[["7225",2],["5415",0]]);
+ const rows=comparisonCSV(ed,geo,["205","1209034"],p).trim().split("\r\n").slice(1);
+ assert.deepEqual(rows.filter(r=>r.includes('"7225"')).map(r=>r.slice(-3)),['"2"','"1"']);
+ assert.deepEqual(rows.filter(r=>r.includes('"5415"')).map(r=>r.slice(-3)),['"0"','"1"']);
+ assert.equal(rows.filter(r=>r.endsWith(',""')).length,4);
+ const same=comparisonCSV(ed,geo,["205","205"],[p[0],p[0]]).trim().split("\r\n").slice(1);
+ assert.ok(same.every(r=>r.endsWith(',""')));
 });

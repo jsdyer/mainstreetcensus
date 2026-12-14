@@ -92,6 +92,15 @@ def chart(entry, code, geo, rows, a, b, totals):
                           f'(<b>{1000*cells[0]/total:,.1f} per 1,000</b>)</li>')
     if shares:
         bars += '<h3>How common is this industry?</h3><ul>'+''.join(shares)+'</ul>'
+    if a != b and len(shares) == 2 and values[1][0] > 0:
+        ratio = values[0][0] * totals[b][0] / (values[1][0] * totals[a][0])
+        label = f"{ratio:,.2f}".rstrip("0").rstrip(".")
+        if 0 < ratio < .01:
+            label = "&lt;0.01"
+        elif ratio != 1 and label == "1":
+            label = "≈1"
+        bars += (f'<p>This industry’s share of employer locations in {e(names[0])} is '
+                 f'<strong>{label}×</strong> its share in {e(names[1])}.</p>')
     body = "".join(f'<tr><th scope="row">{e(band.replace(" employees",""))}</th><td>{amount(values[0][i])}</td><td>{amount(values[1][i])}</td></tr>'
                    for i,band in enumerate(entry["bands"][1:],1))
     return (f'<p class="eyebrow">{e(entry["label"])} · NAICS {code}</p><h2>{e(entry["industries"][code])}</h2>'
@@ -298,7 +307,7 @@ def write_pages(stage, tool, template):
 <section id="mix" class="panel"><p class="eyebrow" id="mix-date"></p><h2>What sets these places apart?</h2>
 <p>Start with the biggest differences in the local business mix. Pick any industry to see its counts and workplace sizes above.</p>
 <div class="fields"><label>Find an industry<input type="search" id="find" placeholder="Try coffee, film, dentists or a code"></label>
-<label>Order industries by<select id="order"><option value="gap">Biggest gap per 1,000</option><option value="flip">Only where count and share disagree</option><option value="a">Highest share in first place</option><option value="b">Highest share in second place</option><option value="countA">Most locations in first place</option><option value="countB">Most locations in second place</option></select></label></div>
+<label>Order industries by<select id="order"><option value="gap">Biggest gap per 1,000</option><option value="relative">Share ratio (first ÷ second)</option><option value="flip">Only where count and share disagree</option><option value="a">Highest share in first place</option><option value="b">Highest share in second place</option><option value="countA">Most locations in first place</option><option value="countB">Most locations in second place</option></select></label></div>
 <div id="legend" class="legend"></div><p class="small" id="mix-status" role="status"></p>
 <div id="industries"></div><button id="more-mix">Show more industries</button> <a id="csv">Download both places (CSV)</a>
 </section>
