@@ -89,3 +89,7 @@ body:has(#compare[hidden]) .choose{display:none}
  .concentration .reverse{justify-self:start;grid-row:3}
  .concentration .insight{font-size:1rem}
 }
+
+.benchmark{background:var(--pale);padding:.7rem .9rem;border-radius:.4rem;max-width:none}
+.benchmark a{font-weight:700}
+.benchmark small{display:block;margin-top:.2rem}

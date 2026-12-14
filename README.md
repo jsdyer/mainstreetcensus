@@ -6,6 +6,14 @@ Compare Canadian employer-location counts across municipalities and metro areas.
 Pick a June or December edition back to June 2020. The coverage table links each original publication. Compare places within one edition because boundaries and industry definitions change. Start with fishing, film or restaurants. Open a leading community to see the comparison behind its percentage, or cycle through more industries. Choose two places and find the industries where one has more locations but the other has a larger local share. Choose Share ratio (first ÷ second) to find industries that stand out in the first place. Swap places to reverse the comparison. Change the minimum size in the rankings to include smaller communities.
 <!-- /coolcode:guide -->
 
+## Continue in Business Bench
+
+[Compare auto repair in Langley](https://coolcode.ca/mainstreetcensus/?edition=33101176&industry=8111&a=5915002&b=5915001#result) and choose **Compare Canadian profit margins by business size**. This opens [the same industry in Business Bench](https://coolcode.ca/businessbench/records/8111/#by-revenue). Business Bench starts with the national industry and labels its own financial year. Its business margins cannot establish local profit or revenue. Only the industry code goes in the destination URL.
+
+The June 2026 edition has 277 direct matches among 323 industries. Each requires the same four-digit NAICS code, identical published name and a checked financial profile. Earlier classifications through June 2022 are excluded. No broader sector or similarly named business is substituted. The link appears on eligible comparison results and static industry pages.
+
+To refresh the link directory, build Business Bench locally, then run `python3 scripts/benchmark_links.py ../businessbench/dist` here. Review changes to `web/benchmarks.json` against the published profiles, then rerun the normal tests and build. The reviewed list contains industry names and codes only. The regular build stays offline and drops unmatched links as editions change.
+
 ## Data and coverage
 
 Statistics Canada counts operating locations on the Business Register. Chains can contribute multiple locations. The expanded June 2026 extract covers 323 published four-digit NAICS groups and 3,348 boundaries. It covers employers in these groups across every geography with a published all-industries row or selected-industry row in the source. The province suffix and geographic ID disambiguate municipalities sharing a name. The publisher includes qualifying subdivisions outside census metro areas. Source methodology and definition notes are linked on each result. The province and territory pages compare census subdivisions within each jurisdiction. They omit overlapping metro boundaries and keep unreported industry totals out of the rankings. The counts apply to individual communities; the pages do not estimate provincial totals.

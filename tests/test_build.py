@@ -83,6 +83,29 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn("×",render(60,0))
         self.assertNotIn("×",render(None,92))
 
+    def test_industry_links_are_specific_and_follow_classifications(self):
+        from benchmark_links import matches
+        index=json.loads((self.dist/"data/editions.json").read_text())
+        directory=json.loads((self.root/"web/benchmarks.json").read_text())
+        self.assertNotIn("benchmark_urls",json.loads((self.root/"web/data/editions.json").read_text()))
+        routes=index["benchmark_urls"]
+        self.assertEqual(routes,matches(index["editions"][0],directory))
+        self.assertIn("8111",routes)
+        self.assertIn("7225",routes)
+        for ed in index["editions"]:
+            self.assertEqual(set(ed["benchmark_codes"]),set(matches(ed,directory)) & set(routes))
+            if ed["period"] < "2022-12":
+                self.assertFalse(ed["benchmark_codes"])
+        for code in index["editions"][0]["industries"]:
+            page=(self.dist/"records"/("industry-"+code)/"index.html").read_text()
+            if code in routes:
+                self.assertIn(f'https://coolcode.ca/businessbench/records/{code}/#by-revenue',page)
+            else:
+                self.assertNotIn("businessbench/records/",page)
+        edited={"period":"2026-06","industries":{"8111":"Different definition","../1":"Other","8123":"Other"}}
+        self.assertEqual(matches(edited,{"8111":"Original","../1":"Other","8123":"Other"}),
+                         {"8123":"https://coolcode.ca/businessbench/records/8123/#by-revenue"})
+
     def test_langley_halifax_and_industries(self):
         index=json.loads((self.dist/"data/editions.json").read_text())
         ed=index["editions"][0]

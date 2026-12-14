@@ -134,7 +134,15 @@ function paint(record,places) {
   const actions=node("nav",null,"examples");
   actions.append(link("Compare all industries ↓","#mix"),link("Rank places for this industry ↓","#leaders"),
     link("Share this comparison",url({}, "#result"),"share"));
-  result.replaceChildren(...els,detail,actions);
+  els.push(detail);
+  const benchmark=archive.benchmark_urls?.[record.code];
+  if (benchmark && active.benchmark_codes?.includes(record.code)) {
+    const next=node("p",null,"benchmark");
+    next.append(link("Compare Canadian profit margins by business size →",benchmark),
+      node("small","Business Bench · NAICS "+record.code+" · Canada-wide figures with their own reference year."));
+    els.push(next);
+  }
+  result.replaceChildren(...els,actions);
 }
 function showMix() {
   const {record,places}=current;

@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from xml.etree import ElementTree as ET
 
 from search_metadata import add_search_metadata
+from benchmark_links import BASE as BENCH, matches as benchmark_matches
 
 
 def e(value):
@@ -237,9 +238,17 @@ def write_pages(stage, tool, template):
     data=stage/"data"
     archive=json.loads((data/"editions.json").read_text())
     entry=archive["editions"][0]
+    # The browser and static profiles use the same checked routes. Only the
+    # staged index gets navigation metadata. The archived tables stay intact.
+    directory=json.loads((stage/"benchmarks.json").read_text(encoding="utf-8"))
+    (stage/"benchmarks.json").unlink()
+    routes=benchmark_matches(entry,directory)
+    archive["benchmark_urls"]=routes
     for saved in archive["editions"]:
+        saved["benchmark_codes"]=[k for k in benchmark_matches(saved,directory) if k in routes]
         prepared = prepare_edition(data/saved["id"],saved)
         if saved is entry: totals = prepared
+    (data/"editions.json").write_text(json.dumps(archive,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     base=data/entry["id"]
     geo=json.loads((base/"geographies.json").read_text())
     groups={code:json.loads((base/(code+".json")).read_text()) for code in entry["industries"]}
@@ -359,8 +368,9 @@ def write_pages(stage, tool, template):
             value=series(records,a,entry)[0]
             lines.append('<tr><th scope="row">'+anchor("../area-"+a+"/",area_name(a,geo,entry))+'</th><td>'+amount(value)+'</td><td>'+
                          anchor(compare_url("../../",entry,code,a,default["a"] if a!=default["a"] else default["b"]),"Compare")+'</td></tr>')
-        benchmark = (anchor("https://coolcode.ca/businessbench/records/7225/","See restaurant revenue, expenses and profit in Business Bench")
-                     if code == "7225" else anchor("https://coolcode.ca/businessbench/","Compare published industry revenues and expenses in Business Bench"))
+        benchmark = (anchor(routes[code], "Compare Canadian profit margins by business size in Business Bench")
+                     + " · NAICS " + e(code) + ". The financial data have their own reference year."
+                     if code in routes else anchor(BENCH,"Search other industries in Business Bench"))
         body=(f'<p class="eyebrow">Industry profile · NAICS {code}</p><h1>{e(title)}</h1><p>{e(desc)} '
               'Use Compare beside any location to change either boundary.</p><table><thead><tr><th>Boundary</th><th>Locations</th><th>Explore</th></tr></thead><tbody>'
               +''.join(lines)+'</tbody></table><p>'+benchmark+'</p>'+source_note(entry))
