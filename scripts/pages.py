@@ -238,6 +238,9 @@ def write_pages(stage, tool, template):
     data=stage/"data"
     archive=json.loads((data/"editions.json").read_text())
     entry=archive["editions"][0]
+    from context_data import validate
+    context=validate(json.loads((data/"context.json").read_text()),archive["editions"])
+    archive["context_checked"]=context["checked"]
     # The browser and static profiles use the same checked routes. Only the
     # staged index gets navigation metadata. The archived tables stay intact.
     directory=json.loads((stage/"benchmarks.json").read_text(encoding="utf-8"))
@@ -247,6 +250,16 @@ def write_pages(stage, tool, template):
     for saved in archive["editions"]:
         saved["benchmark_codes"]=[k for k in benchmark_matches(saved,directory) if k in routes]
         prepared = prepare_edition(data/saved["id"],saved)
+        year=saved["period"][:4]
+        areas=json.loads((data/saved["id"]/"geographies.json").read_text())
+        if year in context["population"]:
+            matches=sum(context["population"][year].get(v[1],0)>0 for v in areas.values())
+            # June 2022 omitted the A in some source DGUIDs. These records
+            # retain their employer counts but never receive a population join.
+            unmatched=sum(1 for code,(_,d) in areas.items() if saved["id"]=="33100576" and d=="20210005"+code)
+            if matches<max(1,(len(areas)-unmatched)*0.98):
+                raise ValueError(f"Population coverage requires review for {saved['id']}: {matches}/{len(areas)}")
+            saved["population_matches"]=matches
         if saved is entry: totals = prepared
     (data/"editions.json").write_text(json.dumps(archive,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     base=data/entry["id"]
@@ -313,6 +326,16 @@ def write_pages(stage, tool, template):
     examples = "".join(anchor(compare_url("./",entry,c["industry"],c["a"],c["b"])+"#result",c["short"])
                        for c in comp if c.get("short"))
     explore = """<div id="explore" hidden>
+<section id="peers" class="panel" aria-labelledby="peer-title">
+<p class="eyebrow" id="peer-edition"></p>
+<h2 id="peer-title">How does this place compare?</h2>
+<div class="peer-controls">
+<label>Focus on<select id="peer-place"></select></label>
+<label>Match places by<select id="peer-size"><option value="employers">Employer locations</option><option value="residents">July population</option></select></label>
+<label>Look in<select id="peer-region"><option value="all">All of Canada</option><option value="province">Same province or territory</option></select></label>
+</div>
+<div id="peer-output" role="status">Loading similar places…</div>
+</section>
 <section id="mix" class="panel"><p class="eyebrow" id="mix-date"></p><h2>What sets these places apart?</h2>
 <p>Start with the biggest differences in the local business mix. Pick any industry to see its counts and workplace sizes above.</p>
 <div class="fields"><label>Find an industry<input type="search" id="find" placeholder="Try coffee, film, dentists or a code"></label>
@@ -332,7 +355,7 @@ def write_pages(stage, tool, template):
           f'<p>The {e(entry["label"])} edition covers {len(groups):,} industries across {len(geo):,} Canadian places. Choose from {len(editions)} editions going back to {e(editions[-1]["label"])}. <a class="choose" href="#compare">Choose your own places ↓</a></p>'
           +highlights(entry,geo,groups,totals)+
           '<nav class="examples" aria-label="Try a comparison">'+examples+'</nav></section>'
-          '<nav id="jumps" class="examples" hidden><a href="#result">Compare one industry</a><a href="#mix">Search all industries</a><a href="#leaders">Rank places</a></nav>'
+          '<nav id="jumps" class="examples" hidden><a href="#result">Compare one industry</a><a href="#peers">Find similar places</a><a href="#mix">Search all industries</a><a href="#leaders">Rank places</a></nav>'
           +controls+catalogue+'<p id="changed-selection" role="status" hidden></p><section class="comparison" id="result" aria-label="Comparison result">'+
           '<noscript><p>Changing a comparison requires JavaScript. The chart below always shows the opening example. '
           '<a href="records/">Browse saved place and industry profiles</a> without JavaScript.</p></noscript>'+

@@ -93,3 +93,44 @@ body:has(#compare[hidden]) .choose{display:none}
 .benchmark{background:var(--pale);padding:.7rem .9rem;border-radius:.4rem;max-width:none}
 .benchmark a{font-weight:700}
 .benchmark small{display:block;margin-top:.2rem}
+
+/* Matched places share one denominator and one colour scale. */
+#peers{scroll-margin-top:1rem;overflow-wrap:anywhere}
+.peer-controls,.peer-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:.75rem;align-items:center}
+.peer-controls label{min-width:0}
+.peer-controls select{min-height:2.65rem}
+.peer-summary{margin-top:1rem;padding:.85rem 1rem;border-radius:.3rem;background:var(--teal);color:#fff}
+.peer-summary h3,.peer-summary p,.peer-hits h3{margin:0;max-width:none}
+.peer-summary strong{font:700 1.45rem Georgia,serif}
+.peer-row{border-bottom:1px solid var(--line);padding:.65rem .75rem;font-size:.92rem;font-variant-numeric:tabular-nums}
+.peer-selected{background:#e4f0e8}
+.peer-row small{display:block;color:#39554b}
+.peer-row b{font-size:1.07rem}
+.peer-row a,.peer-hits a{font-weight:650}
+.peer-row .track{max-width:18rem;margin-block:.4rem}
+.peer-measure:last-child{grid-column:2/-1}
+.peer-hint{font-size:.9rem}
+.peer-hits{padding:.8rem 0;margin:.65rem 0;border-block:1px solid var(--line)}
+.peer-hits p{margin:.2rem 0 .45rem}
+.peer-hits a{display:flex;gap:1rem;justify-content:space-between;text-decoration:none;padding:.55rem .45rem}
+.peer-hits a span{text-decoration:underline}
+.peer-hits a b{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink)}
+.peer-hits a:nth-of-type(odd){background:#edf3ec}
+.peer-hits a:hover{background:var(--pale)}
+.peer-province table th:first-child{width:40%}
+.peer-province td,.peer-province th:not(:first-child){text-align:right}
+@media(max-width:760px){
+  .peer-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .peer-controls label:first-child{grid-column:1/-1}
+  .peer-row{grid-template-columns:1fr 1fr;gap:.45rem .9rem}
+  .peer-row>div:first-child,.peer-measure:last-child{grid-column:1/-1}
+  .peer-row small{font-size:.77rem}
+}
+@media(max-width:510px){
+  .peer-controls{grid-template-columns:1fr;gap:.5rem}
+  .peer-controls label{display:flex;align-items:center;justify-content:space-between;gap:.3rem}
+  .peer-controls select{flex:0 0 64%;font-size:1rem}
+  .peer-controls label:first-child{display:grid;gap:.2rem;grid-template-columns:1fr}
+  .peer-hits a,.peer-measure,.peer-density{font-size:.86rem}
+  .peer-province table th:first-child{width:36%}
+}

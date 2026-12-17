@@ -155,6 +155,7 @@ def main():
     parser.add_argument("--backfill", metavar="YYYY-MM", help="Import one older edition without changing the latest check time")
     parser.add_argument("--catalogue",type=Path,help="Replay a saved official WDS catalogue")
     parser.add_argument("--zip",type=Path,help="Replay the matching official English table export")
+    parser.add_argument("--context-dir",type=Path,help="Replay matching Statistics Canada population and provincial ZIPs")
     args = parser.parse_args()
     config = json.loads((ROOT/"sources.json").read_text())
     catalogue = args.catalogue.read_bytes() if args.catalogue else fetch(CATALOGUE,32_000_000)
@@ -194,13 +195,36 @@ def main():
         entries.sort(key=lambda item: (item["period"], item["release"], item["id"]), reverse=True)
         checked = previous["checked_at"] if args.backfill else datetime.now(timezone.utc).isoformat(timespec="seconds")
         write(Path(temp)/"editions.json", {"checked_at":checked, "editions":entries})
+        context = data/"context.json"
+        # Refresh every matching public file as a unit. Never mix a partial
+        # context with an otherwise successful employer publication.
+        replace_context = args.context_dir or not (args.zip or args.catalogue)
+        if replace_context:
+            from context_data import collect
+            def read_pair(pid):
+                if args.context_dir:
+                    return (args.context_dir/(pid+".zip")).read_bytes()
+                return fetch(f"https://www150.statcan.gc.ca/n1/tbl/csv/{pid}-eng.zip",55_000_000)
+            old=json.loads(context.read_text()) if context.exists() else None
+            incoming=collect(json.loads(catalogue),entries,read_pair,old)
+            write(Path(temp)/"context.json",incoming)
+        elif context.exists() and set(json.loads(context.read_text())["province"]) != {e["id"] for e in entries}:
+            raise ValueError("A new replay edition also requires --context-dir")
         dest = data/entry["id"]
+        if index.exists():
+            shutil.copyfile(index,Path(temp)/"previous-index")
         if dest.exists():
             dest.rename(Path(temp)/"previous")
         try:
             stage.rename(dest)
             (Path(temp)/"editions.json").replace(index)
+            if replace_context:
+                (Path(temp)/"context.json").replace(context)
         except Exception:
+            if (Path(temp)/"previous-index").exists():
+                (Path(temp)/"previous-index").replace(index)
+            else:
+                index.unlink(missing_ok=True)
             if dest.exists():
                 shutil.rmtree(dest)
             if (Path(temp)/"previous").exists():

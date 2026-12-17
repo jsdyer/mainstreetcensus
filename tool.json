@@ -1,7 +1,7 @@
 {
   "id": "mainstreetcensus",
   "title": "Main Street Census",
-  "description": "Find Canadian communities where fishing, film, restaurants and other industries stand out. Compare local business counts, industry shares and workplace sizes.",
+  "description": "Compare business counts and industry shares across Canadian towns and metro areas. Find similar places and check locations per 10,000 residents where population estimates match.",
   "category": "places",
   "tags": [
     "business counts",
@@ -16,7 +16,10 @@
     "film",
     "workplace size",
     "restaurants",
-    "business concentration"
+    "business concentration",
+    "similar towns",
+    "population",
+    "locations without employees"
   ],
   "icon": "map",
   "url": "/mainstreetcensus/",
@@ -25,7 +28,7 @@
   "access": "browser",
   "data_info": {
     "mode": "snapshot",
-    "detail": "Choose a Statistics Canada edition from June 2020 onward. Each counts employer locations by industry, place and workplace size. Coverage varies. The catalogue is checked monthly.",
+    "detail": "Statistics Canada editions from June 2020. Local employer counts use matching July populations where available. Locations without employees are separate provincial and territorial totals.",
     "cadence": "Monthly",
     "probes": [
       {
@@ -39,6 +42,19 @@
             "geographies"
           ],
           "unit": "published areas"
+        }
+      },
+      {
+        "label": "Population and provincial business tables checked",
+        "url": "https://coolcode.ca/mainstreetcensus/data/context.json",
+        "path": [
+          "checked"
+        ],
+        "count_at": {
+          "path": [
+            "count"
+          ],
+          "unit": "context observations"
         }
       }
     ]

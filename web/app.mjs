@@ -1,3 +1,4 @@
+import {bindPeers, peerParams} from "./peers.mjs";
 import {options, selection, compare, perThousand, concentration, ratioLabel, industryMix, rankPlaces, comparisonCSV} from "./model.mjs";
 
 const one = id => document.getElementById(id);
@@ -35,7 +36,7 @@ function link(text,href,cls) {
   const a=node("a",text,cls); a.href=href; return a;
 }
 function url(changes={},hash=location.hash) {
-  const query=new URLSearchParams({...current.query,...changes});
+  const query=new URLSearchParams({...current.query,...peerParams(),...changes});
   for (const id of inputs) if (one(id).value!==defaults[id]) query.set(id,one(id).value);
   return loc+"?"+query+hash;
 }
@@ -132,7 +133,7 @@ function paint(record,places) {
   });
   detail.append(node("summary","See counts by employee-size band"),table,node("p","Each number counts workplaces in that size range. Missing cells stay blank in downloads. The ranges cannot give an exact job count.","small"));
   const actions=node("nav",null,"examples");
-  actions.append(link("Compare all industries ↓","#mix"),link("Rank places for this industry ↓","#leaders"),
+  actions.append(link("Find similar places ↓","#peers"),link("Compare all industries ↓","#mix"),link("Rank places for this industry ↓","#leaders"),
     link("Share this comparison",url({}, "#result"),"share"));
   els.push(detail);
   const benchmark=archive.benchmark_urls?.[record.code];
@@ -235,7 +236,7 @@ function fail(message) {
     tip.textContent = "You can also browse the saved profiles below.";
   }
 }
-async function update(replaceURL = true) {
+async function update(replaceURL = true, peerValues = new URLSearchParams(location.search)) {
   const version = ++request;
   const a = choices.get(aInput.value.trim()), b = choices.get(bInput.value.trim());
   if (!a || !b) {
@@ -248,6 +249,7 @@ async function update(replaceURL = true) {
     if (version !== request) return;
     const record=compare(edition,geo,rows,industry,a,b);
     current={record,places,rows,bases,query:{industry,a,b,edition:edition.id}};
+    bindPeers({active,geo,current,archive,read,url,params:peerValues});
     paint(record,places);
     explore();
     if (replaceURL) history.replaceState(null,"",url({},"#result"));
@@ -296,7 +298,7 @@ async function choosePeriod(edition, values, updateURL) {
   }
   groups.value = state.industry; periods.value = active.id;
   aInput.value = byCode.get(state.a); bInput.value = byCode.get(state.b);
-  await update(updateURL || changes.length>0);
+  await update(updateURL || changes.length>0,values);
 }
 async function start() {
   try {
@@ -305,11 +307,11 @@ async function start() {
     const entry = archive.editions.find(item=>item.id===params.get("edition")) || archive.editions[0];
     await choosePeriod(entry,params,false);
     form.hidden = false;
-    if (["#result","#mix","#leaders"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
+    if (["#result","#peers","#mix","#leaders"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
   } catch { fail("The interactive comparison is unavailable."); }
 }
 periods.addEventListener("change",async() => {
-  const values = new URLSearchParams({...Object.fromEntries(inputs.map(id=>[id,one(id).value])),industry:groups.value, a:choices.get(aInput.value)||"",b:choices.get(bInput.value)||""});
+  const values = new URLSearchParams({...peerParams(),...Object.fromEntries(inputs.map(id=>[id,one(id).value])),industry:groups.value, a:choices.get(aInput.value)||"",b:choices.get(bInput.value)||""});
   try { await choosePeriod(archive.editions.find(e=>e.id===periods.value), values, true); }
   catch { periods.value = active.id; fail("Could not load this edition. Try again."); }
 });
