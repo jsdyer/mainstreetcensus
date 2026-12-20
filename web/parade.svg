@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="190" viewBox="0 0 660 190">
+  <defs>
+    <g id="upper">
+      <path fill="#f8d397" d="M-2 0h33v41H-2z"/>
+      <path fill="#25516a" d="M1 3h27v35H1z"/>
+      <path fill="#568597" d="M3 4h23L4 26H3z"/>
+      <path stroke="#ffe0a1" stroke-width="2" d="M14 2v36M0 17h29"/>
+      <path fill="#fff1ce" d="M-5 38h39v5H-5z"/>
+    </g>
+    <g id="pot">
+      <path fill="#275e49" d="M0 1Q-16-2-13-14Q-5-14-2-6Q-10-23 0-29Q6-20 4-10Q11-19 15-17Q16-4 0 1"/>
+      <path fill="#7b9042" d="M0 2Q-16 3-18-6Q-12-9-3-3Q-6-14 2-19L3-2Q9-10 14-8Q11 0 0 2"/>
+      <path fill="#d15a37" d="M-10 0h20L7 15H-7z"/>
+      <path fill="#ef8d52" d="M-12-2h24v5h-24z"/>
+    </g>
+    <g id="lamp">
+      <path stroke="#233f4a" stroke-width="4" d="M0 0v-83"/>
+      <path fill="#213a46" d="M-8 0v-5h3v-14l3-5h4l3 5v14h3v5zm3-82-5-20 10-7 10 7-5 20z"/>
+      <path fill="#ffd164" d="M-6-100H6l-2 14h-8z"/>
+      <circle cy="-110" r="2" fill="#213a46"/>
+    </g>
+    <g id="bud">
+      <path stroke="#588548" stroke-width="2" d="M0 2v23M-9 7l9 13L9 6"/>
+      <circle r="6" fill="#fba2a1"/><circle cx="-9" cy="8" r="5" fill="#ec5836"/>
+      <circle cx="9" cy="7" r="6" fill="#ffce4e"/>
+      <path fill="#e8c59b" d="M-7 16H7l-2 15H-5z"/>
+    </g>
+    <g id="crate">
+      <path fill="currentColor" d="M0 0a5 5 0 0 1 10 0 5 5 0 0 1 10 0 5 5 0 0 1 10 0v4H0z"/>
+      <path fill="#cb7934" d="M-1 1h32v12H-1z"/>
+      <path stroke="#914021" stroke-width="2" d="M1 6h28"/>
+    </g>
+    <g id="lampglass">
+      <path stroke="#ffcf78" d="M0 0v12"/><path fill="#ffd271" d="M-8 18q8-15 16 0z"/>
+      <circle fill="#ffe6ac" cy="19" r="2"/>
+    </g>
+    <g id="bush">
+      <path fill="#688146" d="M-21-4q-10-14 3-22-1-12 10-11 10-20 20 2 15 0 11 16 12 9-3 19h-42"/>
+      <path fill="#2e6048" d="M-22 0q-9-12 9-14 2-17 13-9 14-13 18 6 10-2 12 7l-6 10"/>
+    </g>
+  </defs>
+  <!-- An early morning street, from the diner to the garage. -->
+  <circle fill="#ffca65" cx="492" cy="85" r="77"/>
+  <path d="M21 93q8-81 85-65 19-32 70-13 31-19 70-4 71 24 94 83" fill="#e0eae3"/>
+  <path d="M6 89V72h32V48h35V35h30v68H6zm255 27V56h50V39h18V27h22V8h21v33h25V28h21v88zm190 5V53h32v10h45V48h23v16h41v-8h42v65z" fill="#c6d6d0"/>
+  <path fill="none" stroke="#254255" stroke-width="2" d="M48 31q7-3 13 5 6-12 14-10M87 10q8 0 10 5 5-7 12-6M526 30q8-2 15 5 4-9 12-8M565 17q6 0 10 5 3-8 10-7"/>
+  <path fill="#254255" d="M5 178H655v4H5z"/><path stroke="#b79876" stroke-width="2" d="M30 187h161m9 0h188m5 0h36m12 0h188"/>
+  <use href="#bush" x="40" y="178"/><use href="#bush" x="627" y="178"/>
+  <!-- Diner -->
+  <path fill="#c4492d" d="M21 176V42h93V24h19v18h30v134z"/>
+  <path fill="#932e23" d="M20 40h145v7H20zm89-19h28v6h-28z"/>
+  <path fill="#ffb96f" d="M17 36h150v5H17z"/>
+  <g transform="translate(35 51) scale(.84)">
+    <use href="#upper"/><use href="#upper" x="51"/><use href="#upper" x="102"/>
+  </g>
+  <path fill="#fbcc94" d="M20 91h142v87H20z"/>
+  <path fill="#193447" d="M30 117h79v49H30zm86 0h34v61h-34z"/>
+  <path stroke="#f8dfac" fill="#45717d" stroke-width="2" d="M121 124h24v32h-24z"/>
+  <path fill="#d64b30" d="M14 107l8-19h138l8 19v8H14z"/>
+  <path fill="#fff2c7" d="M34 88H46l-4 19v9H28v-9zm25 0h13l-2 19v9H56v-9zm25 0h14v28H84zm26 0h13l3 19v9h-14v-9zm26 0h12l6 19v9h-14v-9z"/>
+  <path stroke="#8f3025" stroke-width="2" d="M13 108h156"/>
+  <use href="#lampglass" x="46" y="116"/><use href="#lampglass" x="94" y="116"/>
+  <path fill="#ed7542" d="M34 159v-15h6v9h8v6zm69 0v-15h-6v9h-8v6z"/>
+  <path fill="#e9b670" d="M46 145h44v4H46zm20 0h4v15h-4z"/>
+  <path fill="#ffdf97" d="M48 62h84v23H48z"/><text x="90" y="80" text-anchor="middle" font-family="Georgia,serif" font-weight="900" font-size="17" fill="#832c24" letter-spacing="1">DINER</text>
+  <use href="#pot" x="24" y="162"/>
+  <!-- Grocer -->
+  <path fill="#dda646" d="M164 178V34h9V21h19V11h101v10h18v13h17v144z"/>
+  <path fill="#1d503f" d="M161 176V85h167v91zM159 31h172v6H159zm30-24h106v7H189z"/>
+  <use href="#upper" x="181" y="41"/><use href="#upper" x="230" y="41"/><use href="#upper" x="279" y="41"/>
+  <path fill="#ffe8ab" d="M173 86h144v22H173z"/>
+  <text x="245" y="103" text-anchor="middle" font-size="17" font-weight="900" font-family="Georgia,serif" letter-spacing="2" fill="#174335">MARKET</text>
+  <path fill="#ebcc85" d="M175 120h36v58h-36zm45 0h96v42h-96z"/>
+  <path fill="#254553" d="M178 123h30v52h-30zm46 0h88v35h-88z"/>
+  <path fill="#578085" d="M180 125h26v30h-26zm45 0h84l-34 29h-50z"/>
+  <path fill="#549365" d="M162 120l8-10h151l9 10v5H162z"/>
+  <path stroke="#92bd75" stroke-width="2" d="M166 120h160"/>
+  <use href="#crate" x="224" y="148" color="#cb4f34"/><use href="#crate" x="254" y="148" color="#78a74d"/>
+  <use href="#crate" x="284" y="148" color="#eca92c"/>
+  <use href="#pot" x="301" y="162"/>
+  <!-- Florist -->
+  <path fill="#e69f7c" d="M328 178V61h14l66-40 64 40h22v117z"/>
+  <path d="M326 65l82-49 86 49" stroke="#294857" stroke-width="7" fill="none"/>
+  <circle cx="408" cy="48" r="14" fill="#f9e8b8"/><circle cx="408" cy="48" r="11" fill="#396a7a"/>
+  <path stroke="#f9e8b8" stroke-width="2" d="M408 35v25m-12-12h24"/>
+  <path fill="#9d3f4a" d="M337 67h145v25H337z"/>
+  <text x="410" y="85" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="20" fill="#fff7d7" font-weight="bold">Flowers</text>
+  <path fill="#315867" d="M339 107h86v55h-86zm94 0h35v70h-35z"/>
+  <path fill="#c96153" d="M329 108l7-15h146l10 15v6H329z"/>
+  <path fill="#fde2b2" d="M347 93h14l-4 15v6h-16v-6zm28 0h14l-2 15v6h-15v-6zm28 0h14v21h-14zm28 0h13l3 15v6h-15v-6zm27 0h13l6 15v6h-15v-6z"/>
+  <path fill="#789698" stroke="#f9d2aa" stroke-width="2" d="M438 121h25v36h-25z"/>
+  <use href="#bud" x="354" y="124"/><use href="#bud" x="378" y="126"/><use href="#bud" x="401" y="123"/>
+  <use href="#pot" x="419" y="163"/>
+  <!-- Garage -->
+  <path fill="#25728a" d="M491 178V79h14V67h113v12h18v99z"/>
+  <path fill="#183c51" d="M485 74h157v7H485zm13 33h94v71h-94zm99 0h31v71h-31z"/>
+  <path fill="#ffdd93" d="M501 63h122v12H501z"/>
+  <text x="562" y="100" font-family="Arial,sans-serif" font-size="18" font-weight="900" fill="#fff6db" letter-spacing="2" text-anchor="middle">GARAGE</text>
+  <path fill="#87aab0" d="M602 111h21v37h-21z"/>
+  <path stroke="#9fb1ac" stroke-width="4" d="M502 112h86m-86 6h86m-86 6h86"/>
+  <path fill="#e05a32" d="M502 164v-11l15-5 8-13h33l12 13 15 4v12z"/>
+  <path fill="#a6ccd5" d="M522 147l6-9h10v9zm19-9h15l9 9h-24z"/>
+  <path fill="#ffce63" d="M577 153h8v5h-8z"/>
+  <g fill="#eee2bf" stroke="#162f43" stroke-width="4">
+    <circle cx="518" cy="165" r="8"/><circle cx="570" cy="165" r="8"/>
+  </g>
+  <use href="#lamp" x="162" y="179"/><use href="#lamp" x="490" y="179"/>
+  <use href="#pot" x="637" y="163"/>
+</svg>

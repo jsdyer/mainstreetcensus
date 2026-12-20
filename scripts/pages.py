@@ -318,11 +318,11 @@ def write_pages(stage, tool, template):
     controls=('<form id="compare" hidden><div class="form-head"><h2>Compare two places</h2><button type="reset" class="quiet">Use Langley example</button></div>'
               '<div class="fields"><label for="industry">Industry<select id="industry"></select></label>'
               '<label for="edition">Source edition<select id="edition"></select></label>'
-              '<label for="area-a">First place<input id="area-a" list="places" required autocomplete="off"></label>'
-              '<label for="area-b">Second place<input id="area-b" list="places" required autocomplete="off"></label></div>'
-              '<p id="coverage" class="small"></p><p class="small">Read each edition separately. Boundary, classification and register changes can affect counts. Statistics Canada advises against using them as a time series.</p>'
+              '<label for="area-a">First place<input id="area-a" list="places" aria-describedby="hint" required autocomplete="off"></label>'
+              '<label for="area-b">Second place<input id="area-b" list="places" aria-describedby="hint" required autocomplete="off"></label></div>'
               '<datalist id="places"></datalist><p id="hint" class="small">Type a municipality or metro area and choose a matching boundary.</p>'
-              '<button>Compare locations</button> <span id="feedback" role="status"></span></form>')
+              '<button type="submit">Compare locations ↓</button> <span id="feedback" role="status"></span>'
+              '<p id="coverage" class="small"></p><p class="small">Read each edition separately. Boundary, classification and register changes can affect counts. Statistics Canada advises against using them as a time series.</p></form>')
     examples = "".join(anchor(compare_url("./",entry,c["industry"],c["a"],c["b"])+"#result",c["short"])
                        for c in comp if c.get("short"))
     explore = """<div id="explore" hidden>
@@ -351,16 +351,29 @@ def write_pages(stage, tool, template):
 <label>Filter places<input type="search" id="town" placeholder="Place name or boundary code"></label></div>
 <p class="small" id="rank-status" role="status"></p><div id="ranking"></div><button id="more-places">Show more places</button>
 <p class="small">Only published values qualify. The minimum helps keep very small places from dominating the list. Remove it to explore smaller communities. Ties share a rank.</p></section></div>"""
-    body=('<section class="intro"><p class="eyebrow">Canadian Business Counts</p><h1>What makes a town stand out?</h1>'
-          f'<p>The {e(entry["label"])} edition covers {len(groups):,} industries across {len(geo):,} Canadian places. Choose from {len(editions)} editions going back to {e(editions[-1]["label"])}. <a class="choose" href="#compare">Choose your own places ↓</a></p>'
-          +highlights(entry,geo,groups,totals)+
-          '<nav class="examples" aria-label="Try a comparison">'+examples+'</nav></section>'
-          '<nav id="jumps" class="examples" hidden><a href="#result">Compare one industry</a><a href="#peers">Find similar places</a><a href="#mix">Search all industries</a><a href="#leaders">Rank places</a></nav>'
-          +controls+catalogue+'<p id="changed-selection" role="status" hidden></p><section class="comparison" id="result" aria-label="Comparison result">'+
+    # Each shop selects a real classification from the edition in view.
+    shops = (("7225", "Restaurants"), ("4451", "Groceries"), ("4593 4531", "Florists"), ("8111", "Auto repair"))
+    street = ('<div class="street" role="group" aria-label="Pick an industry by storefront">'
+              + ''.join(f'<button type="button" disabled data-shop="{codes}" aria-controls="result">'
+                        f'<span>{label}</span></button>' for codes,label in shops) + '</div>')
+    body=('<section class="main-street"><div class="copy"><p class="eyebrow">Canadian Business Counts</p>'
+          '<h1>What makes a town <em>stand out?</em></h1>'
+          '<p>Compare the mix of businesses with employees in two Canadian communities. '
+          '<a class="choose" href="#compare">Choose your places ↓</a></p></div>'+street+'</section>'
+          '<nav id="jumps" class="examples" hidden><a href="#result">Comparison</a><a href="#peers">Similar places</a><a href="#mix">All industries</a><a href="#leaders">Rank places</a><a href="#highlights">Highlights</a></nav>'
+          '<div class="spread"><div class="selection">'+controls+catalogue+'</div>'
+          '<div class="answer"><p id="changed-selection" role="status" hidden></p>'
+          '<section class="comparison" id="result" aria-label="Comparison result">'+
           '<noscript><p>Changing a comparison requires JavaScript. The chart below always shows the opening example. '
           '<a href="records/">Browse saved place and industry profiles</a> without JavaScript.</p></noscript>'+
           chart(entry,default["industry"],geo,groups[default["industry"]],default["a"],default["b"],totals)+
-          '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p>'+explore+
+          '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p></div></div>'
+          '<section class="suggestions"><div><h2>Try a comparison</h2>'
+          f'<p>The {e(entry["label"])} edition covers {len(groups):,} industries across {len(geo):,} Canadian places. '
+          f'Choose from {len(editions)} editions going back to {e(editions[-1]["label"])}.</p>'
+          '<nav class="examples" aria-label="Try a comparison">'+examples+'</nav></div>'
+          '<div><small data-coolcode-commitments>No CoolCode account · No ads · <a href="/about/#our-commitments">How CoolCode works</a></small></div></section>'
+          +highlights(entry,geo,groups,totals)+explore+
           f'<section><h2>Explore local results · {e(entry["label"])}</h2>'+links([("records/"+c["slug"]+"/",c["name"]) for c in comp]+[("records/","All industry and place profiles")])+'</section>'
           +f'<section><h2>Browse communities by province or territory · {e(entry["label"])}</h2>'
           +links([("records/"+path, name) for path, name in region_links])+'</section><div id="edition-note">'+source_note(entry)+'</div>')

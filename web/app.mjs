@@ -91,7 +91,18 @@ function showConcentration(record, places, counts, shares) {
   if (a.boundary!==b.boundary) box.append(node("p","These boundaries may overlap. A metro area can include the selected community. Avoid adding their counts.","boundary-warning"));
   return box;
 }
+const shops = document.querySelectorAll("[data-shop]");
+for (const shop of shops) {
+  shop.addEventListener("click", () => {
+    groups.value = shop.value;
+    form.requestSubmit();
+  });
+}
+
 function paint(record,places) {
+  for (const shop of shops) {
+    shop.setAttribute("aria-pressed", String(shop.value === record.code));
+  }
   const heading=node("p",record.label+" · NAICS "+record.code,"eyebrow");
   const counts=record.areas.map(a=>a.values[0]);
   const shares=counts.map((v,i)=>perThousand(v,places[i].total));
@@ -133,7 +144,7 @@ function paint(record,places) {
   });
   detail.append(node("summary","See counts by employee-size band"),table,node("p","Each number counts workplaces in that size range. Missing cells stay blank in downloads. The ranges cannot give an exact job count.","small"));
   const actions=node("nav",null,"examples");
-  actions.append(link("Find similar places ↓","#peers"),link("Compare all industries ↓","#mix"),link("Rank places for this industry ↓","#leaders"),
+  actions.append(link("Edit places ↑","#compare"),link("Find similar places ↓","#peers"),link("Compare all industries ↓","#mix"),link("Rank places for this industry ↓","#leaders"),
     link("Share this comparison",url({}, "#result"),"share"));
   els.push(detail);
   const benchmark=archive.benchmark_urls?.[record.code];
@@ -288,6 +299,12 @@ async function choosePeriod(edition, values, updateURL) {
   one("coverage").textContent=active.label+" covers "+count(active.geographies)+" places and "+count(Object.keys(active.industries).length)+" industry groups. The rankings and CSV use this edition.";
   one("places").replaceChildren(...opts.map(o=>new Option(o.label,o.label)));
   groups.replaceChildren(...Object.entries(active.industries).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,label])=>new Option(label+" ("+k+")",k)));
+  for (const shop of shops) {
+    const code = shop.dataset.shop.split(" ").find(id => Object.hasOwn(active.industries,id));
+    shop.disabled = !code;
+    shop.value = code || "";
+    shop.title = code ? active.industries[code] + " (" + code + ")" : "Unavailable in this edition";
+  }
   const scope=one("scope");
   while(scope.options.length>2) scope.remove(2);
   for (const [prefix,label] of Object.entries(active.provinces)) scope.add(new Option(label+" subdivisions",prefix));

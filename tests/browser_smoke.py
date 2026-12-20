@@ -35,6 +35,26 @@ def main():
                 pg.screenshot(path=str(ROOT/"browser-checks/desktop.png"))
                 pg.set_viewport_size({"width":320,"height":800})
                 expect(pg.locator('.finding:visible')).to_have_count(1)
+                # The illustrated shops follow the active edition and both boundaries.
+                florists=pg.get_by_role("button",name="Florists",exact=True)
+                assert pg.locator("#industry").bounding_box()["y"] < 800
+                # Labels must clear the illustrated block at narrow viewports.
+                assert pg.locator(".street").evaluate("""street => {
+                  const r=street.getBoundingClientRect();
+                  return Array.from(street.querySelectorAll('span')).every(label =>
+                    label.getBoundingClientRect().top >= r.top + r.width * 190 / 660 - 1);
+                }""")
+                florists.click()
+                expect(pg.locator("#industry")).to_have_value("4593")
+                expect(florists).to_have_attribute("aria-pressed","true")
+                pg.select_option("#edition","33100269")
+                expect(florists).to_have_attribute("value","4531")
+                florists.click()
+                expect(pg.locator("#result h2")).to_have_text("Florists")
+                expect(pg.locator("#industry")).to_have_value("4531")
+                expect(pg.locator("#result")).to_contain_text("June 2020")
+                pg.get_by_role("button",name="Use Langley example").click()
+                expect(pg.locator("#industry")).to_have_value("7225")
                 first=pg.locator('.finding:visible').inner_text()
                 pg.click('#next-findings')
                 assert pg.locator('.finding:visible').inner_text()!=first
@@ -54,6 +74,10 @@ def main():
                 pg.get_by_label("Second place",exact=True).fill("Halifax metro area · 205")
                 pg.get_by_role("button",name="Compare locations").click()
                 expect(pg.locator("#result")).to_contain_text(f'{rows["1209034"][0]:,}')
+                pg.get_by_role("button",name="Auto repair").click()
+                expect(pg.locator("#result h2")).to_contain_text("Automotive repair")
+                expect(pg.locator("#result")).to_contain_text("Halifax metro area")
+                expect(pg.locator("#result")).to_contain_text("Halifax Regional Municipality")
                 expect(pg.locator(".boundary-warning")).to_contain_text("boundaries may overlap")
                 pg.get_by_text("See counts by employee-size band").click()
                 expect(pg.locator("#result table tbody tr")).to_have_count(8)
