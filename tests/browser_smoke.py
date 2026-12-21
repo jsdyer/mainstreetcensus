@@ -42,7 +42,7 @@ def main():
                 assert pg.locator(".street").evaluate("""street => {
                   const r=street.getBoundingClientRect();
                   return Array.from(street.querySelectorAll('span')).every(label =>
-                    label.getBoundingClientRect().top >= r.top + r.width * 190 / 660 - 1);
+                    label.getBoundingClientRect().top >= r.top + r.width / 3 - 1);
                 }""")
                 florists.click()
                 expect(pg.locator("#industry")).to_have_value("4593")
@@ -55,6 +55,52 @@ def main():
                 expect(pg.locator("#result")).to_contain_text("June 2020")
                 pg.get_by_role("button",name="Use Langley example").click()
                 expect(pg.locator("#industry")).to_have_value("7225")
+                # Type an ambiguous name. Changing edition must not substitute
+                # a default town or throw away the unfinished input.
+                pg.set_viewport_size({"width":390,"height":844})
+                pg.locator("#area-a").fill("Halifax")
+                expect(pg.get_by_role("option",name="Halifax metro area",exact=False).first).to_be_visible()
+                pg.select_option("#edition","33100269")
+                expect(pg.locator("#area-a")).to_have_value("Halifax")
+                expect(pg.locator("#edition")).to_have_value(ed["id"])
+                expect(pg.locator("#area-a")).to_have_attribute("aria-invalid","true")
+                pg.locator(".choice-row").filter(has_text="1209034").click()
+                pg.locator("#area-b").fill("205")
+                pg.locator("#industry-search").fill("auto rep")
+                pg.locator("#industry-search").press("ArrowDown")
+                pg.locator("#industry-search").press("Enter")
+                expect(pg.locator("#result h2")).to_contain_text("Automotive repair")
+                expect(pg.locator(".boundary-warning")).to_be_visible()
+                expect(pg.locator("#area-b")).to_have_value("Halifax metro area · 205")
+                pg.locator("#industry-search").fill("coffee")
+                pg.locator("#compare .submit").click()
+                expect(pg.locator("#industry")).to_have_value("7225")
+                expect(pg.locator("#result h2")).to_contain_text("restaurants")
+                pg.locator("#area-a").fill("North Vancouver")
+                expect(pg.locator(".choice-row").filter(has_text="5915046")).to_contain_text("employer locations")
+                expect(pg.locator(".choice-row").filter(has_text="5915051")).to_be_visible()
+                pg.locator("#area-a").press("Escape")
+                pg.get_by_role("button",name="Use Langley example").click()
+                expect(pg.locator("#result .verdict")).to_contain_text("Langley")
+                pg.locator("#result .next-example").click()
+                expect(pg.locator("#result .ratio-note")).to_contain_text("The order flips")
+                assert "industry=7225" not in pg.url
+                # Supply and deny the clipboard in turn, without accessing a real one.
+                pg.evaluate("""Object.defineProperty(navigator,'clipboard',{configurable:true,
+                    value:{writeText:async text=>{window.testLink=text}}})""")
+                pg.locator("#result .copy").click()
+                expect(pg.locator(".copy-status")).to_have_text("Link copied")
+                assert pg.evaluate("window.testLink") == pg.url
+                pg.evaluate("Object.defineProperty(navigator,'clipboard',{value:{}})")
+                pg.locator("#result .copy").click()
+                expect(pg.get_by_label("Comparison link")).to_have_value(pg.url)
+                pg.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+                assert pg.locator("#result details[open]").count()==2
+                pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
+                assert not pg.locator("#result details[open]").count()
+                pg.set_viewport_size({"width":320,"height":800})
+                pg.goto(url)
+                expect(pg.locator("#result .verdict")).to_be_visible()
                 first=pg.locator('.finding:visible').inner_text()
                 pg.click('#next-findings')
                 assert pg.locator('.finding:visible').inner_text()!=first

@@ -1,0 +1,138 @@
+/* A completed comparison prints as a self-contained sheet. Other pages,
+   including the static profiles and the no-script example, print normally. */
+@media print {
+  @page street-comparison { margin: 13mm 15mm }
+  html:has(.answer #result .pair) { background: white }
+  body:has(.answer #result .pair) {
+    page: street-comparison;
+    --ink: #162f30;
+    --teal: #124b45;
+    --orange: #893516;
+    background: white;
+    color: var(--ink);
+    margin: 0;
+    padding: 0;
+    font: 10pt/1.28 "DM Sans", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  body:has(.answer #result .pair) > :not(main),
+  #content:has(.answer #result .pair) > :not(.answer),
+  #content .answer:has(#result .pair) :is(nav, button, .result-actions, .benchmark,
+     .turnover, .flip-link, .rank-tip, .reverse, .share, .concentration ul, .concentration summary) {
+    display: none !important;
+  }
+  #content:has(.answer #result .pair),
+  #content .answer:has(#result .pair),
+  #result:has(.pair) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .answer:has(#result .pair) .print-mast {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font: 800 21pt/1.1 Bitter, Georgia, serif;
+    color: var(--teal);
+    letter-spacing: -.04em;
+    border-bottom: 3pt double;
+    padding-bottom: 6pt;
+    margin-bottom: 9pt;
+  }
+  .print-mast::after {
+    content: "coolcode.ca/mainstreetcensus";
+    font: 700 9pt "DM Sans", Arial, sans-serif;
+    color: var(--orange);
+    letter-spacing: .02em;
+  }
+  #result p { margin: 3pt 0; max-width: none }
+  #result .eyebrow { font-size: 9pt; color: var(--orange); letter-spacing: .09em }
+  #result h2 {
+    font: 750 17pt/1.12 Bitter, Georgia, serif;
+    max-width: none;
+    margin: 4pt 0 6pt;
+    letter-spacing: -.025em;
+  }
+  #result :is(.verdict, .concentration, .insight, .ratio-note, .boundary-warning, details) {
+    display: block;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    border: 0;
+    margin: 3pt 0;
+    font-size: 10pt;
+    line-height: 1.28;
+    color: var(--ink);
+  }
+  #result .verdict { font-weight: 700; font-size: 11pt }
+  #result .concentration strong { font-size: 11pt }
+  #result .boundary-warning { color: var(--orange); font-weight: 700 }
+  #result .concentration details p:first-of-type { font-weight: 700; color: var(--teal) }
+  #result .small, #result .concentration details { font-size: 8.5pt; line-height: 1.25 }
+  #result .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1pt 14pt;
+    margin: 9pt 0 5pt;
+    break-inside: avoid;
+  }
+  #result .pair .place {
+    --accent: var(--teal);
+    background: none;
+    box-shadow: none;
+    border: 0;
+    border-top: 2pt solid var(--accent);
+    border-bottom: .6pt solid #8c9c99;
+    border-radius: 0;
+    padding: 5pt 0;
+    margin: 0;
+    font-size: 9pt;
+    gap: 1pt;
+  }
+  #result .pair .place + .place { --accent: var(--orange) }
+  #result .place .key { color: var(--accent); font: 750 12pt/1.15 Bitter, Georgia, serif }
+  #result .place .key::before { display: none }
+  #result .place small { font-size: 8.5pt }
+  #result .place strong { font: 750 17pt/1 Bitter, Georgia, serif; color: var(--accent); margin: 3pt 0 0 }
+  /* Borders keep the relative lengths visible with background printing off. */
+  #result .pair .place .track { height: 3pt; background: none; margin: 2pt 0; border-bottom: .5pt solid #a8b2af }
+  #result .place .bar { display: block; background: none; border-top: 2pt solid var(--accent) }
+  #result .size-bands { margin-top: 10pt; break-inside: avoid }
+  #result .size-bands summary { display: block; font: 700 11pt Bitter, Georgia, serif }
+  #result .size-bands summary::after, #result table .track { display: none }
+  #result table { margin: 4pt 0; width: 100%; border-collapse: collapse }
+  #result :is(th,td) {
+    padding: 2pt 5pt;
+    text-align: right;
+    vertical-align: bottom;
+    font-size: 9pt;
+    border-bottom: .5pt solid #b4c2bf;
+    background: none;
+    color: var(--ink);
+  }
+  #result thead th { border-bottom: 1pt solid var(--teal) }
+  #result th:first-child { width: 30%; text-align: left; padding-left: 0 }
+  #result thead th:last-child { color: var(--orange) }
+  .answer:has(#result .pair) #edition-source {
+    display: block;
+    max-width: none;
+    padding: 6pt 0 0;
+    margin: 10pt 0 0;
+    border-top: 1pt solid var(--teal);
+    font-size: 8.5pt;
+    line-height: 1.3;
+    color: #293f40;
+    break-inside: avoid;
+  }
+  #edition-source a { color: var(--teal); font-weight: 700; text-decoration: none }
+  #edition-source a::before { content: "Statistics Canada · " }
+  #edition-source a::after { content: " (" attr(href) ")"; font-weight: 400; overflow-wrap: anywhere }
+}

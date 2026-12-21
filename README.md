@@ -6,6 +6,14 @@ Compare Canadian employer-location counts across municipalities and metro areas.
 Choose Find similar places to compare either place with its three closest matches by employer locations or July population. Select a peer to compare the two directly. Per-resident rates require a matching population year and boundary. Locations without employees appear separately for whole provinces and territories. Pick a June or December edition back to June 2020. The coverage table links each original publication. Compare places within one edition because boundaries and industry definitions change. Start with fishing, film or restaurants. Open a leading community to see the comparison behind its percentage, or cycle through more industries. Choose two places and find the industries where one has more locations but the other has a larger local share. Choose Share ratio (first ÷ second) to find industries that stand out in the first place. Swap places to reverse the comparison. Change the minimum size in the rankings to include smaller communities.
 <!-- /coolcode:guide -->
 
+## Using the storefronts and comparison
+
+Choose a storefront to try its industry with the two selected places. The industry search accepts official names, four-digit codes and everyday terms such as coffee or daycare. Start typing a place, then choose its boundary with a tap or the arrow keys and Enter. Suggestions show the boundary code and the total number of employer locations when available. If two places share a name, choose the exact boundary. A municipality and a metro area may overlap.
+
+The first sentence compares the published location counts and the local shares before rounding. **Next example** steps through industries where the place with the higher count has the lower share. The full list opens in order of the gap per 1,000. Each shortcut uses the same boundaries and edition as the comparison. Missing values never qualify as reversals. The four illustrated storefronts are navigation and do not represent actual businesses or measured quantities.
+
+**Copy link** shares the current comparison with its codes, edition and active filters. If copying is blocked, the page selects a link for manual copying. **Print / PDF** opens the browser print dialog with the selected counts, shares, employee-size bands and Statistics Canada reference. It restores the previous view afterward.
+
 ## What makes this place unusual?
 
 [City of Langley, June 2026](https://coolcode.ca/mainstreetcensus/?edition=33101176&industry=8111&a=5915002&b=5915001#peers) has 48.7 auto repair locations per 1,000 employer locations. Among the three closest subdivisions by total employer locations, Cornwall, Courtenay and Côte-Saint-Luc, the middle share is 23.6. The panel ranks gaps using unrounded shares across all four places. Missing counts stay blank. Published zeros remain zeros. With two peers the comparison uses their mean, and with one it uses that peer. The standout list requires three peers.
@@ -47,6 +55,8 @@ The opening examples use the newest edition and the same 500-location threshold 
 ## Expand or customize
 
 The monthly employer refresh also validates the companion ZIPs in `scripts/context_data.py` before replacing files. For an offline replay, put the WDS catalogue in `wds.json` and each English companion archive in `<product ID>.zip` in one folder. Run `python3 scripts/context_data.py --replay FOLDER` or add `--context-dir FOLDER` to the employer replay. Review observations, missing keys and releases before committing `web/data`. The admin companion count includes all population readings plus published four-digit provincial and territorial counts. It excludes all-industry totals. Update `POPULATION` and the matching boundary checks in the browser and build when Statistics Canada changes its geography. The build checks at least 98% exact population joins among eligible places for covered years. A loss of existing population or provincial keys stops refreshes pending review.
+
+The storefront shortcuts in `scripts/pages.py` map the four illustrated shops in `web/shops.webp` to codes in each edition. List equivalent older codes after their newer counterparts and check their official names. Test the current edition and an earlier one after changing this mapping. The typefaces Bitter and DM Sans are served locally with their licences in `web/fonts/`.
 
 Edit `FEATURED_INDUSTRIES` in `scripts/pages.py` to change the opening topics. Use an available four-digit group and a short label. The build recalculates the examples and skips groups without enough qualifying places. All examples remain links with JavaScript disabled.
 
