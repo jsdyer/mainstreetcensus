@@ -59,8 +59,8 @@ export function peersCSV(ed,selected,by,local){
     if(typeof v==="string" && /^\s*[-+=@]/.test(s))s="'"+s;
     return '"'+s.replaceAll('"','""')+'"';
   };
-  const fields=["Reference month","Employer table","Match by","Scope","Role","Place","DGUID","NAICS","Industry","Industry employers (locations)","All employer locations","Per 1,000 employer locations","July 1 estimate year","Population","Per 10,000 residents","Population table"];
-  const rows=selected.group.map((r,i)=>[ed.period,ed.id+"01",by,local?"province":"Canada",i?"Peer":"Selected",r.name,r.dguid,selected.code,selected.name,r.count,r.total,r.rate,r.people?ed.period.slice(0,4):"",r.people,r.density,r.people?populationProduct(r.dguid)+"01":""]);
+  const fields=["Reference month","Employer table","Count unit","Match by","Scope","Role","Place","DGUID","NAICS","Industry","Industry employers (locations)","All employer locations","Per 1,000 employer locations","July 1 estimate year","Population","Per 10,000 residents","Population table"];
+  const rows=selected.group.map((r,i)=>[ed.period,ed.id+"01",ed.count_unit,by,local?"province":"Canada",i?"Peer":"Selected",r.name,r.dguid,selected.code,selected.name,r.count,r.total,r.rate,r.people?ed.period.slice(0,4):"",r.people,r.density,r.people?populationProduct(r.dguid)+"01":""]);
   return [fields,...rows].map(row=>row.map(quote).join(",")).join("\r\n")+"\r\n";
 }
 

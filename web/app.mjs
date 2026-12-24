@@ -110,6 +110,9 @@ function paint(record,places) {
   const counts=record.areas.map(a=>a.values[0]);
   const shares=counts.map((v,i)=>perThousand(v,places[i].total));
   const els=[heading,node("h2",record.industry)];
+  const unit=node("p",active.count_unit+". One establishment can cover several locations. ","unit");
+  unit.append(link("Locations and establishments explained","#counting-units"));
+  els.push(unit);
   const headline=summaryLine(record.areas,counts,shares);
   if (headline) els.push(node("p",headline,"verdict"));
   const concentrationBox=showConcentration(record,places,counts,shares);
@@ -333,7 +336,7 @@ async function update(replaceURL = true, peerValues = new URLSearchParams(locati
     const source = node("a", "View the "+edition.label+" source table");
     source.href = "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+edition.id+"01";
     note.replaceChildren(link("Statistics Canada · "+edition.title,source.href)," · Released "+edition.release);
-    one("edition-source").replaceChildren(source," · Select NAICS "+industry+" and Total, all industries [1]. Use the Total, with employees row for each boundary ("+geo[a][1]+" and "+geo[b][1]+"). Divide the industry count by all employer locations, including unclassified locations, then multiply by 1,000. This measures the business mix. A chain can contribute several locations. Boundaries can overlap.");
+    one("edition-source").replaceChildren(source," · Select NAICS "+industry+" and Total, all industries [1]. Use the Total, with employees row for each boundary ("+geo[a][1]+" and "+geo[b][1]+"). Divide the industry count by all employer locations, including unclassified locations, then multiply by 1,000. This measures the business mix. Boundaries can overlap.");
     stamp.textContent = "Showing " + edition.label + ".";
     stamp.classList.add("sr");
     markSection();
@@ -394,7 +397,7 @@ async function start() {
     await choosePeriod(entry,params,false);
     form.hidden = false;
     markSection();
-    if (["#result","#peers","#mix","#leaders"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
+    if (["#result","#peers","#mix","#leaders","#counting-units"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
   } catch { fail("The interactive comparison is unavailable."); }
 }
 periods.addEventListener("change",async() => {

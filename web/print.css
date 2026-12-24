@@ -54,6 +54,7 @@
     letter-spacing: .02em;
   }
   #result p { margin: 3pt 0; max-width: none }
+  #result .unit a { display: none }
   #result .eyebrow { font-size: 9pt; color: var(--orange); letter-spacing: .09em }
   #result h2 {
     font: 750 17pt/1.12 Bitter, Georgia, serif;

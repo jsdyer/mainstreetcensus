@@ -136,6 +136,13 @@ def main():
                 expect(pg.locator("#result")).to_contain_text("June 2020")
                 expect(pg.locator("#result")).to_contain_text("244")
                 expect(pg.locator("#coverage")).to_contain_text("469 places")
+                expect(pg.locator("#result .unit")).to_contain_text("Statistical locations with employees")
+                pg.locator('#result a[href="#counting-units"]').click()
+                expect(pg.locator("#units-heading")).to_be_in_viewport()
+                expect(pg.locator("#counting-units")).to_contain_text("Req3756.ivt")
+                assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                pg.locator('#counting-units a[href="#result"]').click()
+                expect(pg.locator("#result")).to_contain_text("244")
                 expect(pg.locator("#csv")).to_have_attribute("download","business-mix-2020-06.csv")
                 assert "edition=33100269" in pg.url
                 pg.reload()
@@ -195,6 +202,7 @@ def main():
                     pg.locator("#csv").click()
                 with saved.value.path().open() as stream:
                     repair = [row for row in csv.DictReader(stream) if row["NAICS"]=="8111"]
+                assert all(r["Count unit"]=="Statistical locations with employees" for r in repair)
                 assert len(repair)==2 and repair[0]["Reference DGUID"]==repair[1]["DGUID"]
                 assert round(float(repair[0]["Share relative to reference (x)"]),2)==0.29
                 pg.goto(url+"?industry=8111&a=5915001&b=5915001&order=relative#result")
@@ -252,6 +260,7 @@ def main():
                     pg.locator("#peers a[download]").click()
                 with open(saved.value.path()) as handle:
                     people=list(csv.DictReader(handle))
+                assert people[0]["Count unit"]=="Statistical locations with employees"
                 assert people[0]["DGUID"]=="2021A00055915001"
                 assert people[0]["Scope"]=="province" and people[0]["Match by"]=="residents"
                 pg.reload()

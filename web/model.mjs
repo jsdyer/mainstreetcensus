@@ -74,11 +74,11 @@ export function rankPlaces(edition, geo, rows, totals, {scope, minimum, rank, to
 
 export function comparisonCSV(edition, geo, codes, places) {
   const cell = v => '"' + String(v ?? "").replace(/"/g,'""') + '"';
-  const rows = [["Edition","Table","Place","DGUID","NAICS","Industry","Locations","All employer locations","Per 1,000",
+  const rows = [["Edition","Table","Count unit","Place","DGUID","NAICS","Industry","Locations","All employer locations","Per 1,000",
     "Reference place","Reference DGUID","Share relative to reference (x)"]];
   const reference=areaName(codes[1],geo,edition);
   for (const row of industryMix(edition,places,"","gap")) {
-    codes.forEach((code,i) => rows.push([edition.label,edition.id+"01",areaName(code,geo,edition),
+    codes.forEach((code,i) => rows.push([edition.label,edition.id+"01",edition.count_unit,areaName(code,geo,edition),
       geo[code][1],row.code,row.name,row.values[i],places[i].total,row.shares[i],reference,geo[codes[1]][1],
       row.relative===null || codes[0]===codes[1] ? null : i===0 ? row.relative : 1]));
   }

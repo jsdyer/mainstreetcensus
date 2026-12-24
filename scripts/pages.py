@@ -7,6 +7,7 @@ import json
 from urllib.parse import urlencode
 from xml.etree import ElementTree as ET
 
+from refresh import TITLE, BANDS
 from search_metadata import add_search_metadata
 from benchmark_links import BASE as BENCH, matches as benchmark_matches
 
@@ -106,15 +107,50 @@ def chart(entry, code, geo, rows, a, b, totals):
     body = "".join(f'<tr><th scope="row">{e(band.replace(" employees",""))}</th><td>{amount(values[0][i])}</td><td>{amount(values[1][i])}</td></tr>'
                    for i,band in enumerate(entry["bands"][1:],1))
     return (f'<p class="eyebrow">{e(entry["label"])} · NAICS {code}</p><h2>{e(entry["industries"][code])}</h2>'
-            '<p class="unit">Operating locations with employees</p>'+bars+
+            '<p class="unit">Statistical locations with employees. One establishment can cover several locations.</p>'+bars+
             '<details><summary>See counts by employee-size band</summary><table><thead><tr><th>Employees per location</th>'
             +''.join('<th scope="col">'+e(n)+'</th>' for n in names)+'</tr></thead><tbody>'+body+
             '</tbody></table><p class="small">A dash means no published cell. Size bands count locations.</p></details>')
 
 
+def employer_unit(entry):
+    # Only the standard employer-location series feeds comparisons. A matching
+    # reference month or set of size bands alone cannot identify the unit.
+    unit = "Statistical locations with employees"
+    if entry.get("count_unit", unit) != unit or not TITLE.fullmatch(entry["title"]) or entry["bands"] != BANDS:
+        raise ValueError("Check the counting unit before adding this source")
+    return unit
+
+
+def unit_guide():
+    return (
+        '<section class="notes" id="counting-units" tabindex="-1" aria-labelledby="units-heading">'
+        '<h2 id="units-heading">Why two counts for the same month can differ</h2>'
+        '<p>A retailer might report costs and sales for three stores together. If the register groups them as one '
+        'statistical establishment but records each store as its own statistical location, the two counts are one and three. '
+        'Even with the same industry and date, you cannot compare those totals directly.</p>'
+        '<h3>These standard tables count statistical locations</h3>'
+        '<p>For June 2020, the comparison uses '
+        +anchor("https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3310026901", "table 33-10-0269-01")+
+        ' for metro areas and census subdivisions. The December 2011 national, provincial and territorial '
+        +anchor("https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3310002501", "table 33-10-0025-01")+
+        ' also counts locations. It falls outside this archive.</p>'
+        '<h3>Two custom files count statistical establishments</h3>'
+        '<p>Statistics Canada confirmed on December 23, 2026 that the '
+        +anchor("https://doi.org/10.5683/SP/FLLHOV", "June 2020 dissemination area file")+
+        ' and the '+anchor("https://doi.org/10.5683/SP3/WH3WPN", "December 2011 census subdivision file")+
+        ' (<code>Req3756.ivt</code>) count establishments. In the 2011 file, add the size '
+        'bands from 1–4 through 500+ employees to reproduce <strong>Total, with employees</strong>. '
+        'Exclude the indeterminate category. This sum still counts establishments.</p>'
+        '<p>Neither custom file contributes to the charts or downloads. '
+        +anchor("https://www.statcan.gc.ca/en/statistical-programs/document/1105_D16_V4", "Statistics Canada’s Business Register definitions")+
+        ' · <a href="#result">Back to the comparison</a></p></section>'
+    )
+
+
 def source_note(entry):
     url="https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+entry["id"]+"01"
-    return ('<section class="notes"><h2>Reading this edition</h2><p>A chain with several stores can contribute several locations. '
+    return ('<section class="notes"><h2>Reading this edition</h2><p>This edition counts statistical locations with employees. One establishment can span several locations. '
             'Businesses without employees are outside this table. Metro areas include their constituent municipalities, so the two boundaries can overlap. '
             'A dash marks a missing published cell. Employee ranges describe workplace size and cannot give an exact job count.</p>'
             '<p>For each place, divide the industry count by the published total for all industries (including unclassified locations) '
@@ -145,7 +181,7 @@ def write_region(stage, save, name, areas, entry, groups):
     with (folder / csv_name).open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(["edition", "table_id", "province_or_territory", "csd_code", "community",
-                         "naics", "industry", *entry["bands"]])
+                         "naics", "industry", *entry["bands"], "count_unit"])
         for industry, records in groups.items():
             ranked = [(code, records[code][0]) for code in areas
                       if code in records and records[code][0] is not None]
@@ -153,7 +189,7 @@ def write_region(stage, save, name, areas, entry, groups):
             rankings[industry] = ranked
             for code, _ in ranked:
                 writer.writerow([entry["label"], entry["id"], name, code, areas[code],
-                                 industry, entry["industries"][industry], *records[code]])
+                                 industry, entry["industries"][industry], *records[code], entry["count_unit"]])
 
     (folder / "rankings.json").write_text(json.dumps(
         {"areas": areas, "industries": rankings}, ensure_ascii=False, separators=(",", ":")))
@@ -249,6 +285,7 @@ def write_pages(stage, tool, template):
     routes=benchmark_matches(entry,directory)
     archive["benchmark_urls"]=routes
     for saved in archive["editions"]:
+        saved["count_unit"]=employer_unit(saved)
         saved["benchmark_codes"]=[k for k in benchmark_matches(saved,directory) if k in routes]
         prepared = prepare_edition(data/saved["id"],saved)
         year=saved["period"][:4]
@@ -272,7 +309,7 @@ def write_pages(stage, tool, template):
     source_url="https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+entry["id"]+"01"
     dataset={"@type":"Dataset","@id":source_url+"#dataset","name":entry["title"],"url":source_url,
              "description":(
-                 f"Statistics Canada counts business locations with employees in {entry['label']} by industry, "
+                 f"Statistics Canada counts statistical locations with employees in {entry['label']} by industry, "
                  "employee size, census metropolitan area and census subdivision. "
                  "A business with several workplaces can contribute more than one location. "
                  "Main Street Census shows selected industries from the table."
@@ -394,7 +431,7 @@ def write_pages(stage, tool, template):
           '<p id="changed-selection" role="status" hidden></p>'
           '<section class="comparison" id="result" aria-label="Comparison result" tabindex="-1">'
           '<noscript><p>Changing a comparison requires JavaScript. The chart below always shows the opening example. '
-          '<a href="records/">Browse saved place and industry profiles</a> without JavaScript.</p></noscript>'+
+          '<a href="records/">Browse saved profiles</a> or <a href="#counting-units">check the counting units</a> without JavaScript.</p></noscript>'+
           chart(entry,default["industry"],geo,groups[default["industry"]],default["a"],default["b"],totals)+
           '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p></div>'
           '<section class="suggestions"><h2>Try a comparison</h2>'
@@ -410,7 +447,7 @@ def write_pages(stage, tool, template):
           +explore+highlights(entry,geo,groups,totals)+
           f'<section><h2>Explore local results · {e(entry["label"])}</h2>'+links([("records/"+c["slug"]+"/",c["name"]) for c in comp]+[("records/","All industry and place profiles")])+'</section>'
           +f'<section><h2>Browse communities by province or territory · {e(entry["label"])}</h2>'
-          +links([("records/"+path, name) for path, name in region_links])+'</section><div id="edition-note">'+source_note(entry)+'</div>')
+          +links([("records/"+path, name) for path, name in region_links])+'</section><div id="edition-note">'+source_note(entry)+'</div>'+unit_guide())
     save("", "Compare Canadian business locations by industry and place",tool["description"],body,script="app.mjs")
     for name, areas in regions.items():
         write_region(stage, save, name, areas, entry, groups)

@@ -143,6 +143,7 @@ class BuildTests(unittest.TestCase):
                 for area, total in ranked:
                     row = exported.pop((area, industry))
                     self.assertEqual(row["community"], geo[area][0])
+                    self.assertEqual(row["count_unit"],entry["count_unit"])
                     self.assertEqual([row[b] for b in entry["bands"]],
                                      ["" if v is None else str(v) for v in groups[industry][area]])
             self.assertFalse(exported)
@@ -184,6 +185,17 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(ValueError): discover(fixtures,"2020-12")
         with self.assertRaises(ValueError): discover([])
 
+    def test_custom_counts_stay_out_of_comparisons(self):
+        from pages import employer_unit
+        with self.assertRaisesRegex(ValueError, "counting unit"):
+            employer_unit({"title":"June 2020 dissemination area establishments", "bands":BANDS})
+        page=(self.dist/"index.html").read_text()
+        for detail in ('id="counting-units"', 'Req3756.ivt', 'Exclude the indeterminate',
+                       'pid=3310002501', 'pid=3310026901', 'statistical establishments',
+                       '10.5683/SP3/WH3WPN">December 2011 census subdivision file',
+                       '10.5683/SP/FLLHOV">June 2020 dissemination area file'):
+            self.assertIn(detail,page)
+
     def test_historical_tables_and_original_geography_ids(self):
         data=self.dist/"data"
         entries=json.loads((data/"editions.json").read_text())["editions"]
@@ -193,6 +205,7 @@ class BuildTests(unittest.TestCase):
         page=(self.dist/"index.html").read_text()
         for ed in entries:
             folder=data/ed["id"]
+            self.assertEqual(ed["count_unit"],"Statistical locations with employees")
             self.assertIn("pid="+ed["id"]+"01",page)
             self.assertEqual(len(json.loads((folder/"bases.json").read_text())),ed["geographies"])
             self.assertFalse((folder/"snapshot.json.gz").exists())

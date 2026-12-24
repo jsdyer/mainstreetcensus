@@ -28,7 +28,7 @@
   "access": "browser",
   "data_info": {
     "mode": "snapshot",
-    "detail": "Statistics Canada editions from June 2020. Local employer counts use matching July populations where available. Locations without employees are separate provincial and territorial totals.",
+    "detail": "Statistics Canada editions from June 2020. Local counts measure statistical locations with employees and use matching July populations where available. Locations without employees are separate provincial and territorial totals.",
     "cadence": "Monthly",
     "probes": [
       {
