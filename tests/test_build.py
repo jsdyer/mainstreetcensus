@@ -33,6 +33,36 @@ class BuildTests(unittest.TestCase):
         build(cls.root);cls.dist=cls.root/"dist"
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
+    def test_ties_require_two_published_subdivisions_with_different_band_counts(self):
+        from pages import matched_teams
+        rows={"1000001":[77,6],"1000002":[77,None],"1000003":[77,6],
+              "1000004":[29,4],"1000005":[29,25],"205":[77,33]}
+        self.assertIsNone(matched_teams(rows))
+        self.assertEqual(matched_teams(rows,minimum=20),("1000004","1000005"))
+        rows.update({"1000006":[77,30],"1000007":[77,26],"1000008":[120,0],"1000009":[120,25]})
+        self.assertEqual(matched_teams(rows),("1000001","1000006"))
+        rows["1000009"]=[120,45]
+        self.assertEqual(matched_teams(rows),("1000008","1000009"))
+
+    def test_size_tour_reads_each_saved_edition_and_renders_initial_counts_offline(self):
+        data=self.dist/"data"
+        editions=json.loads((data/"editions.json").read_text())["editions"]
+        for edition in editions:
+            folder=data/edition["id"]
+            for pair in edition["team_examples"]:
+                rows=json.loads((folder/(pair["industry"]+".json")).read_text())
+                first,second=(rows[pair[key]] for key in ("a","b"))
+                self.assertEqual(first[0],second[0])
+                self.assertLess(first[1],second[1])
+        first=editions[0]
+        example=first["team_examples"][0]
+        rows=json.loads((data/first["id"]/(example["industry"]+".json")).read_text())
+        html=(self.dist/"index.html").read_text().partition('id="teams"')[2].partition("</section>")[0]
+        self.assertIn(first["label"],html)
+        for key in ("a","b"):
+            total,small=rows[example[key]][:2]
+            self.assertIn(f"{small:,} of {total:,}",html)
+
     def test_highlights_compare_share_and_count_among_eligible_subdivisions(self):
         self.assertIn("Changing a comparison requires JavaScript",(self.dist/"index.html").read_text())
         from pages import highlights

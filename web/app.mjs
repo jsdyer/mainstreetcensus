@@ -1,3 +1,4 @@
+import {paintTeams} from "./teams.mjs";
 import {setupPickers} from "./picker.mjs";
 import {summaryLine, nextReversal, boundaryLabels} from "./story.mjs";
 import {bindPeers, peerParams} from "./peers.mjs";
@@ -93,12 +94,18 @@ function showConcentration(record, places, counts, shares) {
   if (a.boundary!==b.boundary) box.append(node("p","These boundaries may overlap. A metro area can include the selected community. Avoid adding their counts.","boundary-warning"));
   return box;
 }
+function showTeams() {
+  history.replaceState(null,"",url({},"#teams"));
+  one("teams").focus({preventScroll:true});
+  one("teams").scrollIntoView({block:"nearest"});
+}
 const shops = document.querySelectorAll("[data-shop]");
 for (const shop of shops) {
   shop.addEventListener("click", () => {
     groups.value = shop.value;
     pickers.syncIndustry();
-    form.requestSubmit();
+    one("changed-selection").hidden=true;
+    update(false).then(done=>{if (done) showTeams();});
   });
 }
 
@@ -168,7 +175,12 @@ function paint(record,places) {
     });
   });
   detail.append(node("summary","See counts by employee-size band"),table,node("p","Each number counts workplaces in that size range. Missing cells stay blank in downloads. The ranges cannot give an exact job count.","small"));
+  const evidence = node("p",record.label+" · NAICS "+record.code+" · "+record.areas.map(a=>a.code).join(" and ")+
+    ". Compare “1 to 4 employees” with “Total, with employees” for each place in the ", "small");
+  evidence.append(link("Statistics Canada table ↗","https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+active.id+"01"));
+  detail.append(evidence);
   detail.className="size-bands";
+  detail.id="team-sizes";
   const actions=node("nav",null,"result-actions");
   actions.setAttribute("aria-label","Use this comparison");
   const copy=node("button","Copy link","copy");
@@ -197,7 +209,7 @@ function paint(record,places) {
     }
   });
   print.addEventListener("click",()=>window.print());
-  actions.append(copy,print,permalink,message);
+  actions.append(link("Small teams ↑","#teams","return-teams"),copy,print,permalink,message);
   els.splice(1,0,actions);
   els.push(detail);
   const benchmark=archive.benchmark_urls?.[record.code];
@@ -335,6 +347,7 @@ async function update(replaceURL = true, peerValues = new URLSearchParams(locati
     const note=one("edition-note").querySelector("p:last-child");
     const source = node("a", "View the "+edition.label+" source table");
     source.href = "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid="+edition.id+"01";
+    paintTeams(current,edition,source.href,selectTie);
     note.replaceChildren(link("Statistics Canada · "+edition.title,source.href)," · Released "+edition.release);
     one("edition-source").replaceChildren(source," · Select NAICS "+industry+" and Total, all industries [1]. Use the Total, with employees row for each boundary ("+geo[a][1]+" and "+geo[b][1]+"). Divide the industry count by all employer locations, including unclassified locations, then multiply by 1,000. This measures the business mix. Boundaries can overlap.");
     stamp.textContent = "Showing " + edition.label + ".";
@@ -342,6 +355,12 @@ async function update(replaceURL = true, peerValues = new URLSearchParams(locati
     markSection();
     return true;
   } catch { if (version === request) fail("Could not load this industry. Try again."); }
+}
+
+async function selectTie(edition, pair) {
+  try {
+    if (await choosePeriod(edition,new URLSearchParams(pair),false)) showTeams();
+  } catch { fail("Could not load this comparison. Try again."); }
 }
 
 async function choosePeriod(edition, values, updateURL) {
@@ -387,17 +406,20 @@ async function choosePeriod(edition, values, updateURL) {
   groups.value = state.industry; periods.value = active.id;
   aInput.value = byCode.get(state.a); bInput.value = byCode.get(state.b);
   pickers.refresh(opts,active,totals);
-  await update(updateURL || changes.length>0,values);
+  return update(updateURL || changes.length>0,values);
 }
 async function start() {
   try {
     archive = await read("editions.json");
     periods.replaceChildren(...archive.editions.map(entry=>new Option(entry.label,entry.id)));
     const entry = archive.editions.find(item=>item.id===params.get("edition")) || archive.editions[0];
-    await choosePeriod(entry,params,false);
+    // Keep the old fallback for partial comparisons and the Langley reset.
+    const opening = !params.size && entry.team_examples?.[0];
+    await choosePeriod(entry,opening ? new URLSearchParams(opening) : params,false);
     form.hidden = false;
     markSection();
-    if (["#result","#peers","#mix","#leaders","#counting-units"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
+    if (location.hash==="#team-sizes") one("team-sizes").open = true;
+    if (["#team-sizes","#teams","#result","#peers","#mix","#leaders","#counting-units"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
   } catch { fail("The interactive comparison is unavailable."); }
 }
 periods.addEventListener("change",async() => {

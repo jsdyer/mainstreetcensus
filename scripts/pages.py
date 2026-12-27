@@ -41,6 +41,64 @@ def compare_url(prefix, entry, code, a, b):
     return prefix+"?"+urlencode({"industry":code,"a":a,"b":b,"edition":entry["id"]})
 
 
+# Order of the opening tour. Other industries remain available in the picker.
+TEAM_INDUSTRIES = ("7225", "4451", "8111", "7211", "1141", "6244", "6212", "5415", "8121")
+TEAM_MINIMUM = 30
+WINDOW_LIMIT = 100
+
+
+def matched_teams(rows, minimum=TEAM_MINIMUM):
+    """Within each exact total, only the lowest and highest counts can win."""
+    by_total = {}
+    for area, (total, small, *_) in rows.items():
+        if (len(area) != 7 or total is None or total < minimum or
+                small is None or not 0 <= small <= total):
+            continue
+        by_total.setdefault(total, []).append((small, area))
+    choices = []
+    for total, matches in by_total.items():
+        low, a = min(matches)
+        high, b = max(matches)
+        if high > low:
+            choices.append(((high-low)/total, total, a, b))
+    if choices:
+        return max(choices)[2:]
+    return None
+
+
+def team_label(entry, code):
+    return "Restaurants & takeout" if code == "7225" else entry["industries"][code]
+
+
+def team_card(entry, geo, rows, example, source):
+    """The very first paint already shows the saved locations, even offline."""
+    code = example["industry"]
+    places = [example["a"], example["b"]]
+    pairs = [series(rows, area, entry)[:2] for area in places]
+    windows = all(t and t <= WINDOW_LIMIT and n is not None for t,n in pairs)
+    output = []
+    for area,(total,small) in zip(places,pairs):
+        if windows:
+            graphic = '<span class="windows" aria-hidden="true">' + '<i class="lit"></i>'*small + '<i></i>'*(total-small) + '</span>'
+        elif total and small is not None:
+            graphic = f'<span class="track" aria-hidden="true"><span class="bar" style="width:{100*small/total}%"></span></span>'
+        else:
+            graphic = ''
+        output.append(f'<a class="team-row" href="#team-sizes"><span>{e(area_name(area,geo,entry))}</span>'
+                      f'<strong>{amount(small)} of {amount(total)}</strong>{graphic}</a>')
+    return (f'<section id="teams" data-limit="{WINDOW_LIMIT}" aria-labelledby="team-title" tabindex="-1">'
+            '<div class="team-meta"><span id="team-date">' + e(entry["label"]) + '</span>'
+            f'<a id="team-source" href="{e(source)}">Statistics Canada ↗</a></div>'
+            f'<h2 id="team-title">{e(team_label(entry, code))}</h2>'
+            '<p class="team-question">How many locations have <b>1–4 employees?</b></p>'
+            '<div id="team-pair" aria-live="polite">' + ''.join(output) + '</div>'
+            '<p id="team-insight"></p>'
+            '<p id="team-key">' + ('Each window is one location with employees.' if windows else 'All locations shown have employees.') + '</p>'
+            '<div class="team-actions"><a href="#team-sizes">All sizes ↓</a>'
+            '<a id="team-link" hidden>Copy link</a><a id="next-tie" hidden>Another tie →</a></div>'
+            '<div id="team-clipboard" role="status"></div></section>')
+
+
 def prepare_edition(base, entry):
     """Expand the compact source files and publish small independent place lookups."""
     snapshot = base/"snapshot.json.gz"
@@ -63,12 +121,19 @@ def prepare_edition(base, entry):
     places = {k:{} for k in json.loads((base/"geographies.json").read_text())}
     folder = base/"mix"
     folder.mkdir()
+    ties = {}
     for code in entry["industries"]:
-        for area, row in json.loads((base/(code+".json")).read_text()).items():
+        rows = json.loads((base/(code+".json")).read_text())
+        if code in TEAM_INDUSTRIES and entry["bands"][:2] == BANDS[:2]:
+            pair = matched_teams(rows)
+            if pair:
+                ties[code] = {"industry":code, "a":pair[0], "b":pair[1]}
+        for area, row in rows.items():
             total = totals.get(area, [None])[0]
             if total is not None and row[0] is not None and row[0] > total:
                 raise ValueError("Industry count exceeds the all-industry total")
             places[area][code] = row[0]
+    entry["team_examples"] = [ties[code] for code in TEAM_INDUSTRIES if code in ties]
     for area, counts in places.items():
         (folder/(area+".json")).write_text(json.dumps(
             {"total": totals.get(area, [None])[0], "counts": counts}, separators=(",", ":")))
@@ -108,7 +173,7 @@ def chart(entry, code, geo, rows, a, b, totals):
                    for i,band in enumerate(entry["bands"][1:],1))
     return (f'<p class="eyebrow">{e(entry["label"])} · NAICS {code}</p><h2>{e(entry["industries"][code])}</h2>'
             '<p class="unit">Statistical locations with employees. One establishment can cover several locations.</p>'+bars+
-            '<details><summary>See counts by employee-size band</summary><table><thead><tr><th>Employees per location</th>'
+            '<details id="team-sizes"><summary>See counts by employee-size band</summary><table><thead><tr><th>Employees per location</th>'
             +''.join('<th scope="col">'+e(n)+'</th>' for n in names)+'</tr></thead><tbody>'+body+
             '</tbody></table><p class="small">A dash means no published cell. Size bands count locations.</p></details>')
 
@@ -320,7 +385,7 @@ def write_pages(stage, tool, template):
     site_root=tool["id"]!="coolcode-tool-template" and tool["source"]=="https://github.com/jsdyer/"+tool["id"]
     paths=[]
     # Keep the new controls, markup and their scripts on one release across caching proxies.
-    assets = ["style.css", "app.mjs", "picker.mjs", "picker.css", "street.css", "print.css", "story.mjs"]
+    assets = ["style.css", "app.mjs", "picker.mjs", "picker.css", "street.css", "print.css", "story.mjs", "teams.mjs"]
     version = "?v=" + hashlib.sha256(b"".join((stage/name).read_bytes() for name in assets)).hexdigest()[:12]
     home_head = (f'<link rel="stylesheet" href="./street.css{version}">'
                  f'<link rel="stylesheet" href="./picker.css{version}">'
@@ -415,14 +480,16 @@ def write_pages(stage, tool, template):
     # Each shop selects a real classification from the edition in view.
     shops = (("7225", "Restaurants"), ("4451", "Groceries"), ("4593 4531", "Florists"), ("8111", "Auto repair"))
     street = ('<div class="street" role="group" aria-label="Pick an industry by storefront">'
-              + ''.join(f'<button type="button" disabled data-shop="{codes}" aria-controls="result">'
+              + ''.join(f'<button type="button" disabled data-shop="{codes}" aria-controls="teams result">'
                         f'<span>{label}</span></button>' for codes,label in shops) + '</div>')
-    body=('<section class="main-street"><div class="copy">'
+    opening = (entry["team_examples"] or [default])[0]
+    teams = team_card(entry, geo, groups[opening["industry"]], opening, source_url)
+    body=('<div class="main-street"><div class="copy">'
           '<p class="eyebrow">Canadian Business Counts</p>'
           '<h1>Main Street <em>Census</em></h1>'
           '<p>Compare business locations with employees in two Canadian communities.</p>'
           f'<p class="reach"><span id="area-count">{len(geo):,} places</span><span id="industry-count">{len(groups):,} industries</span><span>{len(editions)} editions</span></p>'
-          '</div>'+street+'</section>'+controls+
+          '</div>'+teams+controls+street+'</div>'+
           '<nav id="jumps" aria-label="Explore your comparison" hidden>'
           '<a href="#compare" aria-label="Edit places">Edit places</a><a href="#result">Comparison</a><a href="#peers">Similar places</a>'
           '<a href="#mix">All industries</a><a href="#leaders">Rank places</a><a href="#highlights">Highlights</a>'
@@ -432,7 +499,7 @@ def write_pages(stage, tool, template):
           '<section class="comparison" id="result" aria-label="Comparison result" tabindex="-1">'
           '<noscript><p>Changing a comparison requires JavaScript. The chart below always shows the opening example. '
           '<a href="records/">Browse saved profiles</a> or <a href="#counting-units">check the counting units</a> without JavaScript.</p></noscript>'+
-          chart(entry,default["industry"],geo,groups[default["industry"]],default["a"],default["b"],totals)+
+          chart(entry,opening["industry"],geo,groups[opening["industry"]],opening["a"],opening["b"],totals)+
           '</section><p id="edition-source" class="small">'+anchor(source_url,"View the "+entry["label"]+" source table")+'</p></div>'
           '<section class="suggestions"><h2>Try a comparison</h2>'
           '<nav class="examples" aria-label="Try a comparison">'+examples+'</nav></section>'
