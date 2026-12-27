@@ -13,7 +13,15 @@ main{padding:0 0 3rem}
 .team-meta{font-size:.88rem;color:#89402a;font-weight:700}
 .team-meta a{font-weight:500}
 #team-title{font-size:clamp(1.35rem,2.5vw,2.2rem);letter-spacing:-.03em;line-height:1.12;margin:.6rem 0 .3rem}
-.team-question{margin:0 0 .8rem;font-size:clamp(.96rem,1.45vw,1.15rem)}
+#team-question{margin:0 0 .8rem;font-size:clamp(.96rem,1.45vw,1.15rem)}
+#team-bands{margin:.64rem 0 .48rem}
+#team-bands label{margin-bottom:.24rem;color:#365451}
+#team-bands>div{display:flex;gap:.5rem}
+#team-band,#try-band{min-height:2.75rem;flex:1 1 0;font-weight:700;border-radius:.4rem}
+#try-band{padding:.4rem .25rem;font-size:clamp(.86rem,1.6vw,1.03rem)}
+#try-band:hover{background:var(--ink)}
+#team-sizes tr[aria-current=true]{background:#fff1cb;box-shadow:inset 3px 0 0 var(--orange)}
+#team-sizes tr[aria-current=true] th{padding-left:.56rem}
 .team-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem .5rem;text-decoration:none;font-weight:700;color:var(--ink);padding:.35rem 0;overflow-wrap:anywhere;--fill:var(--teal)}
 .team-row+.team-row{--fill:var(--orange);margin-top:.3rem}
 .team-row:hover>span:first-child{text-decoration:underline}
@@ -23,7 +31,7 @@ main{padding:0 0 3rem}
 .windows{display:grid;grid-template-columns:repeat(auto-fill,minmax(.57rem,1fr));gap:.14rem}
 .windows i{height:.78rem;border:1px solid #989e94;border-radius:45% 45% 0 0;background:#f0efe6}
 .windows .lit{background:var(--fill);border-color:var(--fill)}
-#team-insight{margin:.55rem 0 0;font-size:clamp(.88rem,1.35vw,1rem);font-weight:700;overflow-wrap:anywhere}
+#team-insight{text-wrap:balance;margin:.68rem 0 .3rem;font-size:clamp(.91rem,1.5vw,1.09rem);font-weight:700;overflow-wrap:anywhere}
 #team-insight:empty{display:none}
 #team-key{font-size:.87rem;color:#425754;margin:.4rem 0 .85rem}
 .team-actions{border-top:1px solid #dfd9c9;padding-top:.64rem;font-size:.94rem;font-weight:700;flex-wrap:wrap}
@@ -168,7 +176,7 @@ main{padding:0 0 3rem}
   #teams{padding:.8rem}
   #team-title{margin:.42rem 0 .2rem;font-size:clamp(1.25rem,6.2vw,1.63rem)}
   .team-meta,.team-actions{font-size:.82rem}
-  .team-question{font-size:clamp(.845rem,3.85vw,1rem);margin-bottom:.45rem}
+  #team-question{font-size:clamp(.845rem,3.85vw,1rem);margin-bottom:.45rem}
   .team-row{font-size:.93rem;gap:.3rem}
   .team-row+.team-row{margin-top:.15rem}
   .windows{grid-template-columns:repeat(auto-fill,minmax(.47rem,1fr));gap:.12rem}

@@ -36,3 +36,28 @@ test("advance by actual pair, including swapped places and custom lists",()=>{
   assert.equal(nextTie([first,second],second),first);
   assert.equal(nextTie([first,second],{...first,b:"5915001"}),first);
 });
+
+test("the strongest reversal uses the selected band in the same two places",()=>{
+  const pair = [{...a,values:[77,6,20,25,20,6,null,null,null]},
+                {...b,values:[77,30,19,14,11,2,1,null,null]}];
+  const initial = teamView(pair,100);
+  assert.equal(initial.reversal,2);
+  const reversed = teamView(pair,100,initial.reversal);
+  assert.equal(reversed.insight,"Rimouski has 11 more in this size range.");
+  assert.deepEqual(reversed.rows.map(row=>row.selected),[25,14]);
+  assert.equal(reversed.rows[0].share,25/77);
+  assert.equal(reversed.reversal,0);
+  assert.equal(teamView([...pair].reverse(),100,2).insight,reversed.insight);
+  assert.equal(teamView(pair,100,5).reversal,null);
+  assert.equal(teamView(pair,100,7).insight,"");
+});
+
+test("never suggest a reversal from an absent cell, unmatched total or tied band",()=>{
+  const first = {...a,values:[40,2,8,4,7,5]};
+  const second = {...b,values:[40,5,null,1,4,5]};
+  assert.equal(teamView([first,second],100).reversal,2);
+  assert.equal(teamView([first,second],100,4).reversal,null);
+  assert.equal(teamView([first,{...second,values:[43,5,0]}],100).reversal,null);
+  assert.equal(teamView([first,{...second,values:[40,5,0]}],100).reversal,1);
+  assert.equal(teamView([first,first],100).reversal,null);
+});

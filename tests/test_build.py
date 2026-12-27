@@ -59,6 +59,8 @@ class BuildTests(unittest.TestCase):
         rows=json.loads((data/first["id"]/(example["industry"]+".json")).read_text())
         html=(self.dist/"index.html").read_text().partition('id="teams"')[2].partition("</section>")[0]
         self.assertIn(first["label"],html)
+        self.assertIn("1–4 employees",html)
+        self.assertIn('id="team-bands" hidden',html)
         for key in ("a","b"):
             total,small=rows[example[key]][:2]
             self.assertIn(f"{small:,} of {total:,}",html)
