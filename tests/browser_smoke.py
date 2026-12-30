@@ -12,6 +12,47 @@ from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
 
 
+def check_county_chart(pg, url):
+    # The Canadian build and its checks run without a Data Drawer checkout.
+    module = "**/datadrawer/international/i5.mjs"
+    requests = []
+    def respond(route):
+        requests.append(route.request.url)
+        route.fulfill(content_type="text/javascript", body="""
+            export function mountCorridor(target) {
+                target.append('Mounted');
+            }
+        """)
+    pg.route(module, respond)
+    choice = url + "?edition=33101176&industry=8111&a=5915002&b=5915001"
+    pg.goto(choice + "#result")
+    expect(pg.locator("#compare")).to_be_visible()
+    assert not requests
+    toggle = pg.locator("#i5 summary")
+    toggle.click()
+    expect(pg.locator("#i5-chart")).to_have_text("Mounted")
+    toggle.click()
+    toggle.click()
+    expect(pg.locator("#i5-chart")).to_be_visible()
+    expect(pg.locator("#i5-chart")).to_have_text("Mounted")
+    assert len(requests) == 1 and pg.url == choice + "#result"
+    toggle.click()
+    pg.goto(choice + "#i5")
+    expect(pg.locator("#i5-chart")).to_be_visible()
+    pg.reload()
+    expect(pg.locator("#i5-chart")).to_be_visible()
+    expect(pg.locator("#i5 summary")).to_be_in_viewport()
+    expect(pg.locator("#industry")).to_have_value("8111")
+    assert len(requests) == 2 and pg.url == choice + "#i5"
+    pg.unroute(module, respond)
+    pg.route(module, lambda route:route.abort())
+    pg.reload()
+    expect(pg.locator("#i5-status")).to_contain_text("couldn’t load")
+    expect(pg.locator("#i5 a")).to_be_visible()
+    expect(pg.locator("#compare")).to_be_visible()
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def main():
     ed=json.loads((ROOT/"dist/data/editions.json").read_text())["editions"][0]
     rows=json.loads((ROOT/"dist/data"/ed["id"]/"7225.json").read_text())
@@ -328,6 +369,10 @@ def main():
                 expect(pg.locator("#peer-output")).to_contain_text("per 10,000 residents")
                 native.goto(url+"records/nova-scotia-fishing/")
                 expect(native.locator("main")).to_contain_text("per 1,000")
+                native.goto(url)
+                native.locator("#i5 summary").click()
+                expect(native.locator("#i5 a")).to_have_attribute("href","/datadrawer/international/#i5")
+                check_county_chart(pg, url)
                 br.close()
         finally:
             server.shutdown();thread.join()

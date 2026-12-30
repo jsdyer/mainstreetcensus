@@ -432,7 +432,7 @@ async function start() {
     form.hidden = false;
     markSection();
     if (location.hash==="#team-sizes") one("team-sizes").open = true;
-    if (["#team-sizes","#teams","#result","#peers","#mix","#leaders","#counting-units"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
+    if (["#team-sizes","#teams","#result","#peers","#mix","#leaders","#counting-units","#i5"].includes(location.hash)) one(location.hash.slice(1)).scrollIntoView();
   } catch { fail("The interactive comparison is unavailable."); }
 }
 periods.addEventListener("change",async() => {
@@ -492,4 +492,26 @@ if(findings.length){
   small.addEventListener("change",()=>{first=small.matches?first:Math.floor(first/3)*3;reveal();});
   reveal();
 }
+// The U.S. chart is independent of the Canadian comparison and its query string.
+const corridor = one("i5");
+async function loadCorridor() {
+  if (!corridor.open) return;
+  corridor.removeEventListener("toggle", loadCorridor);
+  const status = one("i5-status");
+  status.textContent = "Loading the county chart…";
+  try {
+    const {mountCorridor} = await import("/datadrawer/international/i5.mjs");
+    await mountCorridor(one("i5-chart"));
+    status.textContent = "";
+  } catch {
+    one("i5-chart").hidden = true;
+    status.textContent = "The county chart couldn’t load here. Try the Data Drawer link below.";
+  }
+}
+function openCorridorLink() {
+  if (location.hash === "#i5") corridor.open = true;
+}
+corridor.addEventListener("toggle", loadCorridor);
+window.addEventListener("hashchange", openCorridorLink);
+openCorridorLink();
 start();

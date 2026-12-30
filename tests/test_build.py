@@ -33,6 +33,14 @@ class BuildTests(unittest.TestCase):
         build(cls.root);cls.dist=cls.root/"dist"
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
+    def test_county_chart_is_optional_and_links_to_the_shared_source(self):
+        home=(self.dist/"index.html").read_text()
+        self.assertEqual(home.count('<details id="i5">'),1)
+        self.assertIn('<div id="i5-chart"></div>',home)
+        self.assertIn('href="/datadrawer/international/#i5"',home)
+        self.assertNotIn("i5.mjs",home)
+        self.assertNotIn('id="i5"',(self.dist/"records/index.html").read_text())
+
     def test_ties_require_two_published_subdivisions_with_different_band_counts(self):
         from pages import matched_teams
         rows={"1000001":[77,6],"1000002":[77,None],"1000003":[77,6],

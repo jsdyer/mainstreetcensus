@@ -4,6 +4,7 @@ Compare Canadian employer-location counts across municipalities and metro areas.
 
 <!-- coolcode:guide -->
 Rimouski and Georgina each had 77 restaurant and takeout locations with employees in June 2026. Georgina had five times as many with one to four employees. Choose Try 10–19 to see which place leads for larger teams. Pick any of eight employee ranges or open All sizes for the source counts. Try Another tie to find a new pair with the same location count. Enter your own communities and industry to compare the local shares. Similar places finds peers by employer locations or July population. Per-resident rates require a matching year and boundary. Locations without employees appear separately at provincial and territorial level. Choose a June or December edition back to June 2020. Compare places within one edition because boundaries and industry definitions change.
+Open the separate I-5 chart to compare population and housing in five Washington counties across six U.S. censuses from 1970 to 2020.
 <!-- /coolcode:guide -->
 
 ## Same count, different workplace sizes
@@ -38,6 +39,12 @@ The June 2026 edition has 277 direct matches among 323 industries. Each requires
 
 To refresh the link directory, build Business Bench locally, then run `python3 scripts/benchmark_links.py ../businessbench/dist` here. Review changes to `web/benchmarks.json` against the published profiles, then rerun the normal tests and build. The reviewed list contains industry names and codes only. The regular build stays offline and drops unmatched links as editions change.
 
+## Washington State along I-5
+
+[Open the I-5 chart](https://coolcode.ca/mainstreetcensus/#i5) or expand the Washington State section below **Try a comparison**. From the Canadian border to Tacoma, compare Whatcom, Skagit, Snohomish, King and Pierce counties in the 1970, 1980, 1990, 2000, 2010 and 2020 censuses. The U.S. Census Bureau provides the population and total housing counts, including vacant units. Export the selected chart as CSV or JSON.
+
+The [same chart in Data Drawer](https://coolcode.ca/datadrawer/international/#i5) supplies the figures and sources. Opening the section loads its module from CoolCode once. Canadian filters stay in place and the U.S. figures never enter business counts, rankings or population denominators.
+
 ## Data and coverage
 
 [What the counts mean](https://coolcode.ca/mainstreetcensus/#counting-units) explains why one establishment can cover several locations. The comparison and peer CSVs identify the unit in `Count unit`. The regional CSVs and each published edition in `data/editions.json` use `count_unit`.
@@ -65,6 +72,8 @@ The [Statistics Canada Open Licence](https://www.statcan.gc.ca/en/reference/lice
 The industry share highlights use the newest edition and the same 500-location threshold as the initial subdivision rankings. The numerator counts locations in the industry, and the denominator counts all employer locations in that subdivision. The comparison opens the share leader against the count leader. If one place leads on both, it opens the next place by share. Tied leaders use the first name in sorted order. The order-reversal filter requires two published counts, two positive denominators and different leaders by count and share. Ties and incomplete pairs stay out.
 
 ## Expand or customize
+
+Maintain the Washington county chart and its census sources in Data Drawer. To preview it, serve the two built directories together at `/mainstreetcensus/` and `/datadrawer/` on the same origin. Test opening and reopening the panel and visiting `/mainstreetcensus/#i5` directly. Publish Data Drawer’s `international/i5.mjs` and its data before publishing a dependent change here. The Canadian comparison runs independently if the shared chart is unavailable.
 
 The monthly employer refresh also validates the companion ZIPs in `scripts/context_data.py` before replacing files. For an offline replay, put the WDS catalogue in `wds.json` and each English companion archive in `<product ID>.zip` in one folder. Run `python3 scripts/context_data.py --replay FOLDER` or add `--context-dir FOLDER` to the employer replay. Review observations, missing keys and releases before committing `web/data`. The admin companion count includes all population readings plus published four-digit provincial and territorial counts. It excludes all-industry totals. Update `POPULATION` and the matching boundary checks in the browser and build when Statistics Canada changes its geography. The build checks at least 98% exact population joins among eligible places for covered years. A loss of existing population or provincial keys stops refreshes pending review.
 
